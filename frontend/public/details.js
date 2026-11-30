@@ -1,6 +1,8 @@
-// Sensor details: latest reading and a table of the recent ones.
+// Sensor details: latest reading, noise over time (history.js) and a table
+// of the recent readings.
 let detailsId = null;
 let detailsTimer = null;
+let historyTimer = null;
 
 // "14:05:30" in the browser's time zone.
 function clockTime(isoTime) {
@@ -90,16 +92,21 @@ function openDetails(id) {
   document.getElementById("details").hidden = false;
   document.getElementById("details-body").innerHTML = `
     <section id="details-info"><p class="muted">Loading...</p></section>
+    ${historySection()}
     <section>
       <h3>Recent readings</h3>
       <div id="details-table"></div>
     </section>`;
   loadDetails();
   detailsTimer = setInterval(loadDetails, 10000);
+  setRange(historyHours);
+  historyTimer = setInterval(loadHistory, 60000);
 }
 
 function closeDetails() {
   clearInterval(detailsTimer);
+  clearInterval(historyTimer);
+  stopHistory();
   detailsId = null;
   document.getElementById("details").hidden = true;
 }
