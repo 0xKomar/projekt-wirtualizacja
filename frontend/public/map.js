@@ -52,9 +52,10 @@ function timeAgo(isoTime) {
 // Name, latest reading and when it was measured.
 function popupText(device) {
   const reading = device.last_reading;
+  const link = `<a class="more" href="#/sensors/${device.id}">Details</a>`;
   let text = `<strong>${escapeHtml(device.name)}</strong>`;
   if (!reading) {
-    return text + '<span class="muted">No readings yet</span>';
+    return text + '<span class="muted">No readings yet</span>' + link;
   }
   text += `<span class="value ${noiseLevel(device)}">${reading.db_avg.toFixed(1)} <small>dB</small></span>`;
   text += `<span class="muted">min ${reading.db_min}, max ${reading.db_max}</span>`;
@@ -62,7 +63,7 @@ function popupText(device) {
   if (!device.online) {
     text += '<span class="muted">Offline</span>';
   }
-  return text;
+  return text + link;
 }
 
 // Round marker with the value inside, colored by level.
@@ -89,19 +90,23 @@ function showSensor(device) {
   marker.setPopupContent(popupText(device));
 }
 
-// List of sensors, loudest first. A click moves the map to the sensor.
+// List of sensors, loudest first. A click moves the map to the sensor,
+// the arrow next to it opens the details view.
 function showList(devices) {
   const sorted = [...devices].sort((a, b) => (b.last_reading?.db_avg ?? -1) - (a.last_reading?.db_avg ?? -1));
   const list = document.getElementById("sensor-list");
   list.innerHTML = "";
   for (const device of sorted) {
     const reading = device.last_reading;
-    const row = document.createElement("button");
-    row.className = "sensor";
+    const row = document.createElement("div");
+    row.className = "sensor-row";
     row.innerHTML = `
-      <span>${escapeHtml(device.name)}<small>${reading ? timeAgo(reading.measured_at) : "no data"}</small></span>
-      <span class="badge ${noiseLevel(device)}">${reading ? `${shortValue(device)} dB` : "-"}</span>`;
-    row.onclick = () => {
+      <button class="sensor" type="button">
+        <span>${escapeHtml(device.name)}<small>${reading ? timeAgo(reading.measured_at) : "no data"}</small></span>
+        <span class="badge ${noiseLevel(device)}">${reading ? `${shortValue(device)} dB` : "-"}</span>
+      </button>
+      <a class="open" href="#/sensors/${device.id}" aria-label="Details of ${escapeHtml(device.name)}">&rsaquo;</a>`;
+    row.querySelector("button").onclick = () => {
       const marker = markers[device.id];
       map.flyTo(marker.getLatLng(), 15);
       marker.openPopup();
