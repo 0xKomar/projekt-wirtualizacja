@@ -20,6 +20,26 @@ host port. Swagger UI is available at `http://localhost:8000/docs`.
 The stack contains `db`, `backend` and `frontend`. The frontend joins only the
 `frontend` network; the API joins both networks so it can reach PostgreSQL.
 
+## PostgreSQL initialization
+
+On a new, empty `postgres_data` volume, the official PostgreSQL image runs
+`db/init/01-schema.sql` and then `db/init/02-seed.sql` from its
+`/docker-entrypoint-initdb.d` directory. The schema script creates the tables,
+checks, indexes and restrictive foreign keys; `ON DELETE RESTRICT` matches the
+API's 409 responses when a referenced resource is in use.
+
+The seed inserts the six locations used by the simulator—Stary Rynek, Rondo
+Kaponiera, Dworzec, Malta, Kampus Piotrowo and Cytadela—and one global 70/10
+demo threshold rule. It creates no devices or device keys. These levels are
+uncalibrated demo values, not dB SPL or a health limit.
+
+PostgreSQL runs these scripts only when its data directory is initialized for
+the first time. Existing volumes are not reseeded or migrated. The backend's
+SQLAlchemy `create_all` remains a startup fallback for missing tables, but it
+does not alter existing tables or constraints. Schema changes for an existing
+database require an explicit migration; do not delete a shared volume to apply
+the bootstrap scripts.
+
 Stop the stack with `docker compose down`. Database files remain in the named
 `postgres_data` volume. Existing PostgreSQL volumes retain their original
 credentials; changing `.env` does not change the database password automatically.
@@ -56,18 +76,17 @@ responses have `Cache-Control: no-store`.
 | `503` | `{"status": "error", "database": "unreachable"}` |
 
 A database connection or query failure returns 503 without exposing connection
-details. At startup, the backend creates any missing model tables after Compose has waited
-for the database healthcheck. Health requests then verify connectivity with a real
-`SELECT 1` query.
+details. On an empty volume, the database bootstrap runs before Compose reports
+PostgreSQL healthy and starts the backend. Health requests verify connectivity
+with a real `SELECT 1` query.
 
 ## Device API contract (B1.2)
 
 Locations, devices, key hashes and readings are stored in PostgreSQL through
-SQLAlchemy models. The backend creates missing tables on startup; managed schema
-migrations are planned for B2.2. Device keys are returned only at registration
-and only their SHA-256 hashes are stored. B1.3 CRUD and filtered reading history
-are implemented on this branch; deleting a resource with dependents returns 409
-instead of deleting its associated records.
+SQLAlchemy models. The fresh-volume schema is bootstrapped by `db/init`; device
+keys are returned only at registration and only their SHA-256 hashes are stored.
+B1.3 CRUD and filtered reading history are implemented on this branch; deleting
+a resource with dependents returns 409 instead of deleting its associated records.
 
 ### Locations and devices
 
@@ -193,11 +212,12 @@ database network. The API joins both networks.
 
 ## Tests
 
-From the repository root:
+From the repository root, build the test image, then mount the repository so
+cross-project initialization and simulator tests can read their source files:
 
 ```sh
 docker build --target test -t iot-noise-backend-test backend
-docker run --rm iot-noise-backend-test
+docker run --rm -v "$PWD":/repo -w /repo/backend iot-noise-backend-test
 ```
 
 Or with Python 3.13 and a virtual environment:

@@ -44,6 +44,7 @@ frontend/    web app with the map (container, nginx)
 firmware/    ESP32 sensor code
 simulator/   virtual sensors for testing and demos
 demo/        curl walkthrough of the API
+db/          PostgreSQL schema and first-run seed
 ```
 
 ## How to run
@@ -58,6 +59,9 @@ docker compose up --build
 ```
 
 Compose starts three containers: `db`, `backend` and `frontend`. The backend waits until the database is healthy.
+On the first start with an empty `postgres_data` volume, PostgreSQL applies the
+schema and seed scripts from `db/init/`. Existing volumes are not reset or
+migrated by these scripts.
 
 - Web page: http://localhost:8080
 - Backend health check: http://localhost:8000/api/health (published on localhost only)
@@ -76,7 +80,7 @@ If port 8080 is already in use, change `FRONTEND_PORT` in `.env`.
 If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 
 Stop everything with `docker compose down`. The database stays in the `postgres_data` volume.
-`docker compose down -v` deletes it, which is also needed after changing the database password.
+`docker compose down -v` deletes that volume and its data; use it only for disposable local data.
 
 More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md),
 [simulator/README.md](simulator/README.md).

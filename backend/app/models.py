@@ -35,7 +35,13 @@ class Device(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     location_id: Mapped[int] = mapped_column(
-        ForeignKey("locations.id"), nullable=False, index=True
+        ForeignKey(
+            "locations.id",
+            ondelete="RESTRICT",
+            name="fk_devices_location_id_locations",
+        ),
+        nullable=False,
+        index=True,
     )
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(
@@ -57,7 +63,13 @@ class Reading(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     device_id: Mapped[int] = mapped_column(
-        ForeignKey("devices.id"), nullable=False, index=True
+        ForeignKey(
+            "devices.id",
+            ondelete="RESTRICT",
+            name="fk_readings_device_id_devices",
+        ),
+        nullable=False,
+        index=True,
     )
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     received_at: Mapped[datetime] = mapped_column(
@@ -88,7 +100,13 @@ class AlertRule(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     device_id: Mapped[int | None] = mapped_column(
-        ForeignKey("devices.id"), nullable=True, index=True
+        ForeignKey(
+            "devices.id",
+            ondelete="RESTRICT",
+            name="fk_alert_rules_device_id_devices",
+        ),
+        nullable=True,
+        index=True,
     )
     threshold_db: Mapped[float] = mapped_column(Float, nullable=False)
     min_duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -106,10 +124,22 @@ class Event(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     device_id: Mapped[int] = mapped_column(
-        ForeignKey("devices.id"), nullable=False, index=True
+        ForeignKey(
+            "devices.id",
+            ondelete="RESTRICT",
+            name="fk_events_device_id_devices",
+        ),
+        nullable=False,
+        index=True,
     )
     alert_rule_id: Mapped[int | None] = mapped_column(
-        ForeignKey("alert_rules.id"), nullable=True, index=True
+        ForeignKey(
+            "alert_rules.id",
+            ondelete="RESTRICT",
+            name="fk_events_alert_rule_id_alert_rules",
+        ),
+        nullable=True,
+        index=True,
     )
     type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
