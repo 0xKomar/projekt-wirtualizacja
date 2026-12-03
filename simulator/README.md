@@ -19,7 +19,7 @@ The numbers are made up for testing. Like the sensor readings, they are uncalibr
 - `noise.py` - the sensor list and the noise generator.
 - `main.py` - registers the sensors and sends the readings.
 - `test_noise.py` - tests for the generator.
-- `test_main.py` - tests for the `SIM_INTERVAL` check.
+- `test_main.py` - tests for the `SIM_INTERVAL` check and for finding an existing location.
 
 ## Environment
 
@@ -36,8 +36,9 @@ docker compose --profile sim up --build
 ```
 
 Without `--profile sim` the simulator doesn't start. It waits for a healthy backend.
-On the first start it creates a location and a device for each sensor and saves the keys
-in the `simulator_data` volume. Later starts reuse them.
+On the first start it adds a device for each sensor and saves the keys in the `simulator_data` volume.
+Later starts reuse them. If a location with the same name already exists (for example from the seed data
+or added by hand), the sensor is placed there, otherwise the simulator adds the location itself.
 
 If the backend rejects a key (401), for example after it lost its devices, that sensor stops
 with a message in the log. The simulator doesn't create a new device on its own. To register again:
