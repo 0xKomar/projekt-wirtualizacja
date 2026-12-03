@@ -11,6 +11,7 @@ services:
     command: ["postgres", "-p", "${DB_PORT:?Set DB_PORT in .env}"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         - CMD-SHELL
