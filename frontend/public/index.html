@@ -28,6 +28,14 @@
     <div id="sensor-list"><p class="muted">No sensors yet</p></div>
   </section>
 
+  <!-- Second view: one sensor, opened with #/sensors/{id} (router.js). -->
+  <main id="details" class="details" hidden>
+    <div class="page">
+      <a class="back" href="#/">&larr; Back to map</a>
+      <div id="details-body"></div>
+    </div>
+  </main>
+
   <div class="card legend">
     <span class="badge quiet">&lt; 55 dB</span>
     <span class="badge medium">55-70 dB</span>
@@ -40,5 +48,10 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
   <script src="map.js"></script>
+  <script src="https://unpkg.com/chart.js@4.4.1/dist/chart.umd.js"
+    integrity="sha256-dEAdc43T4D7l37O2hBIQ/ixOrYqWDEARykugt4qf2PM=" crossorigin=""></script>
+  <script src="details.js"></script>
+  <script src="history.js"></script>
+  <script src="router.js"></script>
 </body>
 </html>
