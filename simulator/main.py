@@ -27,6 +27,19 @@ def post(path, data, key=None):
         return json.load(response)
 
 
+def get(path):
+    with urllib.request.urlopen(API_URL + path, timeout=5) as response:
+        return json.load(response)
+
+
+def find_location(locations, name):
+    # Same name, ignoring case, e.g. a location from the seed data or added in the panel.
+    for location in locations:
+        if location["name"].casefold() == name.casefold():
+            return location
+    return None
+
+
 def load_devices():
     try:
         with open(STATE_FILE) as file:
@@ -41,11 +54,17 @@ def save_devices(devices):
 
 
 def register(devices):
-    # A location and a device for every sensor that has no key yet.
-    for name, lat, lon, base in SENSORS:
-        if name in devices:
-            continue
-        location = post("/api/locations", {"name": name, "lat": lat, "lon": lon})
+    # A device for every sensor that has no key yet. An existing location
+    # with the same name is reused, otherwise a new one is added.
+    missing = [sensor for sensor in SENSORS if sensor[0] not in devices]
+    if not missing:
+        return
+    locations = get("/api/locations")
+    for name, lat, lon, base in missing:
+        location = find_location(locations, name)
+        if location is None:
+            location = post("/api/locations", {"name": name, "lat": lat, "lon": lon})
+            locations.append(location)
         device = post("/api/devices", {"name": name, "location_id": location["id"]})
         devices[name] = {"id": device["id"], "key": device["key"]}
         save_devices(devices)
