@@ -212,11 +212,12 @@ database network. The API joins both networks.
 
 ## Tests
 
-From the repository root:
+From the repository root, build the test image, then mount the repository so
+cross-project initialization and simulator tests can read their source files:
 
 ```sh
 docker build --target test -t iot-noise-backend-test backend
-docker run --rm iot-noise-backend-test
+docker run --rm -v "$PWD":/repo -w /repo/backend iot-noise-backend-test
 ```
 
 Or with Python 3.13 and a virtual environment:
