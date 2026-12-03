@@ -450,3 +450,51 @@ h2 {
   position: relative;
   height: 260px;
 }
+
+/* Sensor events in the details view. */
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.events li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.events li:last-child {
+  border-bottom: 0;
+}
+.events li.done {
+  opacity: 0.6;
+}
+.events .badge {
+  justify-self: start;
+}
+.ack {
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ack:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+@media (max-width: 560px) {
+  .events li {
+    grid-template-columns: 1fr auto;
+  }
+  .events li > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

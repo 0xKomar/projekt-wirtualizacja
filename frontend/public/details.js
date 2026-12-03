@@ -1,5 +1,5 @@
-// Sensor details: latest reading, noise over time (history.js) and a table
-// of the recent readings.
+// Sensor details: latest reading, noise over time (history.js), the sensor's
+// events and a table of the recent readings.
 let detailsId = null;
 let detailsTimer = null;
 let historyTimer = null;
@@ -40,6 +40,64 @@ function detailsHeader(device) {
     </div>`;
 }
 
+// Event types from the backend and how they are shown.
+const EVENT_TYPES = {
+  noise_threshold: { label: "Too loud", level: "loud" },
+  device_offline: { label: "Went offline", level: "offline" },
+  device_online: { label: "Back online", level: "quiet" },
+};
+
+// "1 Dec, 14:05" in the browser's time zone.
+function shortDate(isoTime) {
+  return new Date(isoTime).toLocaleString("en-GB", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function eventsList(events) {
+  if (events.length === 0) {
+    return '<p class="muted">No events yet</p>';
+  }
+  const rows = events
+    .map((event) => {
+      const type = EVENT_TYPES[event.type] || { label: event.type, level: "offline" };
+      const action = event.acknowledged
+        ? '<span class="muted">Acknowledged</span>'
+        : `<button class="ack" data-id="${event.id}">Acknowledge</button>`;
+      return `
+        <li class="${event.acknowledged ? "done" : ""}">
+          <span class="badge ${type.level}">${escapeHtml(type.label)}</span>
+          <div>
+            <div>${escapeHtml(event.description || "")}</div>
+            <small class="muted">${shortDate(event.started_at)}</small>
+          </div>
+          ${action}
+        </li>`;
+    })
+    .join("");
+  return `<ul class="events">${rows}</ul>`;
+}
+
+// Marks an event as seen, then reloads the view.
+async function acknowledge(button) {
+  button.disabled = true;
+  try {
+    const res = await fetch(`/api/events/${button.dataset.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acknowledged: true }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    await loadDetails();
+  } catch {
+    button.disabled = false;
+    button.textContent = "Try again";
+  }
+}
+
 function readingsTable(readings) {
   if (readings.length === 0) {
     return '<p class="muted">No readings yet</p>';
@@ -72,11 +130,15 @@ async function loadDetails() {
       body.innerHTML = '<h2>Sensor not found</h2><p class="muted">It may have been removed.</p>';
       return;
     }
-    const readings = await getJson(`/api/devices/${id}/readings?limit=20`);
+    const [readings, events] = await Promise.all([
+      getJson(`/api/devices/${id}/readings?limit=20`),
+      getJson(`/api/events?device_id=${id}&limit=20`),
+    ]);
     if (id !== detailsId) {
       return;
     }
     document.getElementById("details-info").innerHTML = detailsHeader(device);
+    document.getElementById("details-events").innerHTML = eventsList(events || []);
     document.getElementById("details-table").innerHTML = readingsTable(readings || []);
   } catch {
     // Backend down: keep what is shown, the status badge says what is wrong.
@@ -94,9 +156,19 @@ function openDetails(id) {
     <section id="details-info"><p class="muted">Loading...</p></section>
     ${historySection()}
     <section>
+      <h3>Events</h3>
+      <div id="details-events"></div>
+    </section>
+    <section>
       <h3>Recent readings</h3>
       <div id="details-table"></div>
     </section>`;
+  document.getElementById("details-events").addEventListener("click", (e) => {
+    const button = e.target.closest("button.ack");
+    if (button) {
+      acknowledge(button);
+    }
+  });
   loadDetails();
   detailsTimer = setInterval(loadDetails, 10000);
   setRange(historyHours);
