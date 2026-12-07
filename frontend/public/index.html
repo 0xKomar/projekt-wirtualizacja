@@ -19,6 +19,10 @@
       <h1>Noise monitor</h1>
       <p class="muted">Poznań, <span id="online">0/0</span> sensors online</p>
     </div>
+    <nav class="nav">
+      <a href="#/">Map</a>
+      <a href="#/events">Events</a>
+    </nav>
     <span id="status" class="status">Checking...</span>
     <button id="theme" class="theme" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme"></button>
   </header>
@@ -33,6 +37,33 @@
     <div class="page">
       <a class="back" href="#/">&larr; Back to map</a>
       <div id="details-body"></div>
+    </div>
+  </main>
+
+  <!-- Third view: all events, #/events (events.js). -->
+  <main id="events-view" class="details" hidden>
+    <div class="page">
+      <section>
+        <div class="section-head">
+          <h3>Events</h3>
+          <span id="events-count" class="muted"></span>
+        </div>
+        <form id="events-filters" class="filters">
+          <label>Sensor <select name="device"><option value="">All sensors</option></select></label>
+          <label>Type
+            <select name="type">
+              <option value="">All types</option>
+              <option value="noise_threshold">Too loud</option>
+              <option value="device_offline">Went offline</option>
+              <option value="device_online">Back online</option>
+            </select>
+          </label>
+          <label>From <input name="from" type="datetime-local"></label>
+          <label>To <input name="to" type="datetime-local"></label>
+          <button type="reset">Clear</button>
+        </form>
+        <div id="events-list"></div>
+      </section>
     </div>
   </main>
 
@@ -52,6 +83,7 @@
     integrity="sha256-dEAdc43T4D7l37O2hBIQ/ixOrYqWDEARykugt4qf2PM=" crossorigin=""></script>
   <script src="details.js"></script>
   <script src="history.js"></script>
+  <script src="events.js"></script>
   <script src="router.js"></script>
 </body>
 </html>

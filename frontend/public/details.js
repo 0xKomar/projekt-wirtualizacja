@@ -54,9 +54,10 @@ function shortDate(isoTime) {
   });
 }
 
-function eventsList(events) {
+// With sensor names (id -> name) each event also links to its sensor.
+function eventsList(events, names = null, empty = "No events yet") {
   if (events.length === 0) {
-    return '<p class="muted">No events yet</p>';
+    return `<p class="muted">${empty}</p>`;
   }
   const rows = events
     .map((event) => {
@@ -64,12 +65,15 @@ function eventsList(events) {
       const action = event.acknowledged
         ? '<span class="muted">Acknowledged</span>'
         : `<button class="ack" data-id="${event.id}">Acknowledge</button>`;
+      const sensor = names
+        ? `<a href="#/sensors/${event.device_id}">${escapeHtml(names[event.device_id] || `Sensor ${event.device_id}`)}</a>, `
+        : "";
       return `
         <li class="${event.acknowledged ? "done" : ""}">
           <span class="badge ${type.level}">${escapeHtml(type.label)}</span>
           <div>
             <div>${escapeHtml(event.description || "")}</div>
-            <small class="muted">${shortDate(event.started_at)}</small>
+            <small class="muted">${sensor}${shortDate(event.started_at)}</small>
           </div>
           ${action}
         </li>`;
@@ -78,8 +82,8 @@ function eventsList(events) {
   return `<ul class="events">${rows}</ul>`;
 }
 
-// Marks an event as seen, then reloads the view.
-async function acknowledge(button) {
+// Marks an event as seen, then reloads the view with reload().
+async function acknowledge(button, reload) {
   button.disabled = true;
   try {
     const res = await fetch(`/api/events/${button.dataset.id}`, {
@@ -91,7 +95,7 @@ async function acknowledge(button) {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    await loadDetails();
+    await reload();
   } catch {
     button.disabled = false;
     button.textContent = "Try again";
@@ -166,7 +170,7 @@ function openDetails(id) {
   document.getElementById("details-events").addEventListener("click", (e) => {
     const button = e.target.closest("button.ack");
     if (button) {
-      acknowledge(button);
+      acknowledge(button, loadDetails);
     }
   });
   loadDetails();

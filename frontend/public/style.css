@@ -308,8 +308,8 @@ h2 {
   margin: 0 auto;
 }
 
-.details-open .sensors,
-.details-open .legend {
+.view-open .sensors,
+.view-open .legend {
   display: none;
 }
 
@@ -496,5 +496,84 @@ h2 {
   .events li > div {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+}
+
+/* Switch between the map and the events view, in the header. */
+.nav {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.nav a {
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nav a.active {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+/* Events view: filters above the list. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.filters select,
+.filters input,
+.filters button,
+.more-events {
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.filters button,
+.more-events {
+  cursor: pointer;
+}
+/* Dark calendar icons in the date inputs. */
+[data-theme="dark"] .filters {
+  color-scheme: dark;
+}
+.more-events {
+  display: block;
+  margin: 12px auto 0;
+  padding: 6px 16px;
+}
+.events a {
+  color: inherit;
+}
+@media (max-width: 560px) {
+  header {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    right: 16px;
+  }
+  .details {
+    padding-top: 150px;
+  }
+  .filters label {
+    flex: 1 1 40%;
   }
 }

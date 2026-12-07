@@ -1,7 +1,8 @@
 # Frontend
 
 Static page served by nginx: a full-screen map of Poznań with the noise sensors, and cards on top of it
-with the backend status, the sensor list and the legend. Each sensor also has its own details view.
+with the backend status, the sensor list and the legend. Each sensor also has its own details view,
+and all events have their own view. "Map" and "Events" in the header switch between them.
 
 ## Views
 
@@ -11,6 +12,7 @@ The part of the address after `#` picks the view, without reloading the page (th
 |---|---|---|
 | `#/` | map with the sensor list | `GET /api/devices` |
 | `#/sensors/{id}` | sensor details | `GET /api/devices/{id}`, `GET /api/devices/{id}/readings`, `GET /api/events?device_id={id}` |
+| `#/events` | all events | `GET /api/events`, sensor names from `GET /api/devices` |
 
 ## Map
 
@@ -35,6 +37,14 @@ The part of the address after `#` picks the view, without reloading the page (th
 - The last 20 readings in a table.
 - An unknown id shows "Sensor not found".
 
+## Events
+
+- All events, newest first: too loud for too long, went offline, back online. Refreshed every 10 seconds.
+- Filters: sensor, type, and a time range ("From", "To" in local time). They go to the API as
+  `device_id`, `type`, `from` and `to`, so the backend does the filtering.
+- The first 50 events are shown, "Show more" loads 50 more (up to 1000, the API limit).
+- Each event links to its sensor. "Acknowledge" marks it as seen, the count on top shows how many are not.
+
 The values are uncalibrated sensor readings, not dB SPL.
 
 ## Files
@@ -45,6 +55,7 @@ The values are uncalibrated sensor readings, not dB SPL.
   - `map.js` - the map, the markers and the sensor list.
   - `details.js` - the sensor details view: latest reading, events, recent readings.
   - `history.js` - the noise chart in the details view.
+  - `events.js` - the events view with its filters.
   - `router.js` - switches the view when the address after `#` changes.
   - `style.css` - layout and colors for both themes.
   - `favicon.svg` - tab icon, three bars in the noise level colors.
