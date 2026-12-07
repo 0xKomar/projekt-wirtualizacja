@@ -20,7 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -106,6 +106,14 @@ class ReadingResponse(BaseModel):
     db_avg: float
     db_min: float
     db_max: float
+
+
+class HourlyReadingResponse(BaseModel):
+    hour: datetime
+    db_avg: float
+    db_min: float
+    db_max: float
+    count: int
 
 
 class DeviceResponse(BaseModel):
@@ -638,6 +646,66 @@ def create_app(
         ).all()
         return [reading_response(reading) for reading in readings]
 
+    @application.get(
+        "/api/devices/{device_id}/readings/hourly",
+        response_model=list[HourlyReadingResponse],
+        responses={
+            400: {"model": ErrorResponse, "description": "Invalid request data"},
+            404: {"model": ErrorResponse, "description": "Device not found"},
+        },
+    )
+    def list_hourly_device_readings(
+        device_id: Annotated[int, Path(gt=0)],
+        session: DatabaseSession,
+        hours: int = Query(default=24, ge=1, le=168),
+    ) -> list[HourlyReadingResponse]:
+        if session.get(Device, device_id) is None:
+            raise HTTPException(status_code=404, detail="Device not found")
+
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+        dialect = session.get_bind().dialect.name
+        if dialect == "postgresql":
+            hour_bucket = func.date_trunc(
+                "hour", func.timezone("UTC", Reading.measured_at)
+            )
+        elif dialect == "sqlite":
+            hour_bucket = func.strftime("%Y-%m-%d %H:00:00", Reading.measured_at)
+        else:
+            raise RuntimeError(f"Hourly aggregation is unsupported for {dialect}")
+
+        rows = session.execute(
+            select(
+                hour_bucket.label("hour"),
+                func.avg(Reading.db_avg).label("db_avg"),
+                func.min(Reading.db_min).label("db_min"),
+                func.max(Reading.db_max).label("db_max"),
+                func.count(Reading.id).label("count"),
+            )
+            .where(
+                Reading.device_id == device_id,
+                Reading.measured_at >= cutoff,
+            )
+            .group_by(hour_bucket)
+            .order_by(hour_bucket)
+        ).all()
+        result = []
+        for row in rows:
+            hour = row.hour
+            if isinstance(hour, str):
+                hour = datetime.fromisoformat(hour)
+            utc_hour = as_utc(hour)
+            assert utc_hour is not None
+            result.append(
+                HourlyReadingResponse(
+                    hour=utc_hour,
+                    db_avg=row.db_avg,
+                    db_min=row.db_min,
+                    db_max=row.db_max,
+                    count=row.count,
+                )
+            )
+        return result
+
     @application.post(
         "/api/readings",
         status_code=201,
@@ -793,6 +861,7 @@ def create_app(
             default=None, alias="to", description="Inclusive ISO 8601 time with offset."
         ),
         limit: int = Query(default=100, ge=1, le=1000),
+        offset: int = Query(default=0, ge=0),
     ) -> list[EventResponse]:
         if device_id is not None and session.get(Device, device_id) is None:
             raise HTTPException(status_code=404, detail="Device not found")
@@ -816,7 +885,9 @@ def create_app(
         if end is not None:
             statement = statement.where(Event.started_at <= end)
         events = session.scalars(
-            statement.order_by(Event.started_at.desc(), Event.id.desc()).limit(limit)
+            statement.order_by(Event.started_at.desc(), Event.id.desc())
+            .offset(offset)
+            .limit(limit)
         ).all()
         return [event_response(event) for event in events]
 
