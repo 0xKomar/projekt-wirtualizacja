@@ -167,6 +167,14 @@ timestamps and must include a UTC offset; they are normalized to UTC. `limit`
 defaults to 100 and must be between 1 and 1000. A missing device returns 404;
 invalid filters return 400.
 
+`GET /api/devices/{id}/readings/hourly?hours=24` aggregates readings over the
+last 1–168 hours (default 24) into UTC-hour buckets, returned oldest first.
+Only hours containing readings are included. Each item has `hour` (UTC hour
+start), `db_avg` (mean of reading averages), `db_min` (lowest reading minimum),
+`db_max` (highest reading maximum), and `count`. The first bucket may cover only
+part of the requested time range. Missing devices return 404 and invalid `hours`
+values return 400. This endpoint does not change the shape of `GET /api/devices`.
+
 ## Alert rules and events (B1.5)
 
 `/api/alert-rules` supports `GET`, `POST`, `PUT /{id}`, and `DELETE /{id}`. A
@@ -175,8 +183,9 @@ rule accepts `name`, optional `device_id` (null applies to all devices),
 Deleting a rule that has generated events returns 409 so event history is kept.
 
 `GET /api/events` supports `device_id`, `type`, inclusive offset-aware `from`
-and `to`, and `limit` (default 100, maximum 1000). Event types are
-`noise_threshold`, `device_offline`, and `device_online`. `PATCH
+and `to`, and `limit` (default 100, maximum 1000). `offset` defaults to 0 and must
+be nonnegative; use `limit` and `offset` together for newest-first pagination.
+Event types are `noise_threshold`, `device_offline`, and `device_online`. `PATCH
 /api/events/{id}` accepts `{"acknowledged": true}`. Invalid filters or bodies
 return 400; missing resources return 404.
 
