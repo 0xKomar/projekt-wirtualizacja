@@ -1,7 +1,7 @@
 // Run with: node --test (see frontend/README.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { noiseLevel, toBuckets, rangeStats } = require("../public/logic.js");
+const { noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
 
 const reading = (time, avg, min = avg - 2, max = avg + 2) =>
   ({ measured_at: time, db_avg: avg, db_min: min, db_max: max });
@@ -40,4 +40,26 @@ test("rangeStats weights each bucket by its number of readings", () => {
     { avg: 70, min: 65, max: 90, count: 1 },
   ]);
   assert.deepEqual(stats, { avg: 55, min: 40, max: 90, count: 4 });
+});
+
+test("errorMessage explains a 409 with the backend detail and a hint", () => {
+  assert.equal(
+    errorMessage(409, { detail: "Location has devices" }, "Delete or move its sensors first"),
+    "Location has devices. Delete or move its sensors first",
+  );
+  assert.equal(errorMessage(409, null), "Still in use");
+});
+
+test("errorMessage for bad data, a missing item and other errors", () => {
+  assert.equal(errorMessage(400, { detail: "lat must be at most 90" }), "Check the form: lat must be at most 90");
+  assert.equal(errorMessage(400, {}), "Check the form");
+  assert.equal(errorMessage(404, { detail: "Location not found" }), "Not found, it may have been deleted already");
+  assert.equal(errorMessage(503, { detail: "Database unavailable" }), "Database unavailable");
+  assert.equal(errorMessage(502, null), "Server error (HTTP 502)");
+});
+
+test("ruleCondition shows whole minutes as minutes", () => {
+  assert.equal(ruleCondition({ threshold_db: 70, min_duration_seconds: 10 }), "70 dB for 10 s");
+  assert.equal(ruleCondition({ threshold_db: 65.5, min_duration_seconds: 120 }), "65.5 dB for 2 min");
+  assert.equal(ruleCondition({ threshold_db: 60, min_duration_seconds: 90 }), "60 dB for 90 s");
 });

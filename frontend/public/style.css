@@ -577,3 +577,88 @@ h2 {
     flex: 1 1 40%;
   }
 }
+
+/* Admin view: a table per kind with a form under it. */
+.table-wrap {
+  overflow-x: auto;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.admin-table th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+}
+.admin-table th,
+.admin-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  white-space: nowrap;
+}
+.admin-table tr.off td:not(.actions) {
+  opacity: 0.5;
+}
+.admin-table a {
+  color: inherit;
+}
+.actions {
+  text-align: right;
+}
+.actions button,
+.key-row button {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.admin-form {
+  margin: 12px 0 0;
+}
+.admin-form .check {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 6px;
+}
+.admin-form button[type="submit"] {
+  background: var(--text);
+  color: var(--card);
+}
+.form-message {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+.form-message.ok {
+  color: var(--quiet);
+}
+.form-message.error {
+  color: var(--loud);
+}
+.device-key {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--medium) 14%, transparent);
+  font-size: 0.85rem;
+}
+.key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.key-row code {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--card);
+  word-break: break-all;
+}

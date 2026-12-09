@@ -48,7 +48,30 @@ function rangeStats(points) {
   };
 }
 
+// Readable text for a failed API call. The backend answers {"detail": "..."};
+// a 409 means the item is still used, which gets its own hint.
+function errorMessage(status, body, conflictHint = "") {
+  const detail = typeof body?.detail === "string" ? body.detail : "";
+  if (status === 409) {
+    return [detail || "Still in use", conflictHint].filter(Boolean).join(". ");
+  }
+  if (status === 400 || status === 422) {
+    return detail ? `Check the form: ${detail}` : "Check the form";
+  }
+  if (status === 404) {
+    return "Not found, it may have been deleted already";
+  }
+  return detail || `Server error (HTTP ${status})`;
+}
+
+// "70 dB for 10 s" or "70 dB for 2 min".
+function ruleCondition(rule) {
+  const seconds = rule.min_duration_seconds;
+  const time = seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`;
+  return `${rule.threshold_db} dB for ${time}`;
+}
+
 // Node (tests) loads this file as a module, the browser as a plain script.
 if (typeof module === "object") {
-  module.exports = { noiseLevel, toBuckets, rangeStats };
+  module.exports = { noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition };
 }
