@@ -31,37 +31,6 @@ async function fetchReadings(id, hours) {
   return all;
 }
 
-// Readings -> one point per bucket, oldest first. A plain mean of the dB
-// values, which is good enough to show the trend.
-function toBuckets(readings, minutes) {
-  const size = minutes * 60 * 1000;
-  const buckets = new Map();
-  for (const reading of readings) {
-    const start = Math.floor(new Date(reading.measured_at).getTime() / size) * size;
-    const bucket = buckets.get(start) || { time: start, sum: 0, count: 0, min: Infinity, max: -Infinity };
-    bucket.sum += reading.db_avg;
-    bucket.count += 1;
-    bucket.min = Math.min(bucket.min, reading.db_min);
-    bucket.max = Math.max(bucket.max, reading.db_max);
-    buckets.set(start, bucket);
-  }
-  return [...buckets.values()]
-    .sort((a, b) => a.time - b.time)
-    .map((b) => ({ time: b.time, avg: b.sum / b.count, min: b.min, max: b.max, count: b.count }));
-}
-
-// Average, quietest and loudest over the whole range.
-function rangeStats(points) {
-  const count = points.reduce((total, p) => total + p.count, 0);
-  const sum = points.reduce((total, p) => total + p.avg * p.count, 0);
-  return {
-    avg: sum / count,
-    min: Math.min(...points.map((p) => p.min)),
-    max: Math.max(...points.map((p) => p.max)),
-    count,
-  };
-}
-
 // A color from style.css ("#6b7280") as rgba with the given opacity,
 // because the canvas does not understand CSS variables.
 function cssColor(name, alpha = 1) {
