@@ -22,6 +22,7 @@
     <nav class="nav">
       <a href="#/">Map</a>
       <a href="#/events">Events</a>
+      <a href="#/admin">Admin</a>
     </nav>
     <span id="status" class="status">Checking...</span>
     <button id="theme" class="theme" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme"></button>
@@ -67,6 +68,51 @@
     </div>
   </main>
 
+  <!-- Fourth view: manage locations, sensors and rules, #/admin (admin.js). -->
+  <main id="admin-view" class="details" hidden>
+    <div class="page">
+      <section>
+        <h3>Locations</h3>
+        <div id="admin-locations"></div>
+        <form id="location-form" class="filters admin-form">
+          <label>Name <input name="name" required maxlength="100"></label>
+          <label>Latitude <input name="lat" type="number" step="any" min="-90" max="90" required placeholder="52.4064"></label>
+          <label>Longitude <input name="lon" type="number" step="any" min="-180" max="180" required placeholder="16.9252"></label>
+          <button type="submit">Add</button>
+          <button type="reset" hidden>Cancel</button>
+        </form>
+        <p class="form-message" hidden></p>
+      </section>
+      <section>
+        <h3>Sensors</h3>
+        <div id="admin-devices"></div>
+        <form id="device-form" class="filters admin-form">
+          <label>Name <input name="name" required maxlength="100"></label>
+          <label>Location <select name="location_id" required></select></label>
+          <button type="submit">Add</button>
+          <button type="reset" hidden>Cancel</button>
+        </form>
+        <p class="form-message" hidden></p>
+        <div id="device-key" class="device-key" hidden></div>
+      </section>
+      <section>
+        <h3>Alert rules</h3>
+        <p class="muted">An event is saved when a sensor's average stays at or above the threshold for the given time.</p>
+        <div id="admin-rules"></div>
+        <form id="rule-form" class="filters admin-form">
+          <label>Name <input name="name" required maxlength="100"></label>
+          <label>Sensor <select name="device_id"><option value="">All sensors</option></select></label>
+          <label>Threshold (dB) <input name="threshold_db" type="number" step="any" min="0" max="150" required placeholder="70"></label>
+          <label>For (seconds) <input name="min_duration_seconds" type="number" min="1" max="86400" required placeholder="10"></label>
+          <label class="check"><input name="enabled" type="checkbox" checked> On</label>
+          <button type="submit">Add</button>
+          <button type="reset" hidden>Cancel</button>
+        </form>
+        <p class="form-message" hidden></p>
+      </section>
+    </div>
+  </main>
+
   <div class="card legend">
     <span class="badge quiet">&lt; 55 dB</span>
     <span class="badge medium">55-70 dB</span>
@@ -77,6 +123,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="logic.js"></script>
   <script src="app.js"></script>
   <script src="map.js"></script>
   <script src="https://unpkg.com/chart.js@4.4.1/dist/chart.umd.js"
@@ -84,6 +131,7 @@
   <script src="details.js"></script>
   <script src="history.js"></script>
   <script src="events.js"></script>
+  <script src="admin.js"></script>
   <script src="router.js"></script>
 </body>
 </html>

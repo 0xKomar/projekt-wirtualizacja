@@ -12,32 +12,9 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
 // One marker per device id, so a refresh can update it in place.
 const markers = {};
 
-// Level from the latest average: below 55 quiet, 55-70 medium, above 70 loud.
-// The name is also the CSS class that gives the color.
-function noiseLevel(device) {
-  if (!device.online || !device.last_reading) {
-    return "offline";
-  }
-  const value = device.last_reading.db_avg;
-  if (value < 55) {
-    return "quiet";
-  }
-  if (value <= 70) {
-    return "medium";
-  }
-  return "loud";
-}
-
 // Rounded value for the marker and the list, "-" without readings.
 function shortValue(device) {
   return device.last_reading ? Math.round(device.last_reading.db_avg) : "-";
-}
-
-// Names come from the API, so never put them into HTML as they are.
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
 }
 
 // "12 s ago" or "3 min ago".

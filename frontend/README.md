@@ -2,7 +2,8 @@
 
 Static page served by nginx: a full-screen map of Poznań with the noise sensors, and cards on top of it
 with the backend status, the sensor list and the legend. Each sensor also has its own details view,
-and all events have their own view. "Map" and "Events" in the header switch between them.
+all events have their own view, and the admin view manages the data. "Map", "Events" and "Admin"
+in the header switch between them.
 
 ## Views
 
@@ -13,6 +14,7 @@ The part of the address after `#` picks the view, without reloading the page (th
 | `#/` | map with the sensor list | `GET /api/devices` |
 | `#/sensors/{id}` | sensor details | `GET /api/devices/{id}`, `GET /api/devices/{id}/readings`, `GET /api/events?device_id={id}` |
 | `#/events` | all events | `GET /api/events`, sensor names from `GET /api/devices` |
+| `#/admin` | locations, sensors, alert rules | `GET`, `POST`, `PUT`, `DELETE` on `/api/locations`, `/api/devices`, `/api/alert-rules` |
 
 ## Map
 
@@ -45,20 +47,47 @@ The part of the address after `#` picks the view, without reloading the page (th
 - The first 50 events are shown, "Show more" loads 50 more (up to 1000, the API limit).
 - Each event links to its sensor. "Acknowledge" marks it as seen, the count on top shows how many are not.
 
+## Admin
+
+- Three tables with a form under each: locations, sensors and alert rules.
+- "Edit" fills the form with the item and the button saves it (`PUT`), "Cancel" goes back to adding.
+- A new sensor's key is shown once, with a copy button. The backend keeps only its hash, so the key
+  can't be shown again; a lost key means adding the sensor again.
+- An alert rule is for all sensors or one, and can be turned off with the checkbox.
+- "Delete" asks first. When the backend refuses (409: a location with sensors, a sensor with readings,
+  a rule with events), the message says why and what to do instead.
+- Like the API, the panel has no login. Anyone who can open the page can change the data.
+
 The values are uncalibrated sensor readings, not dB SPL.
+
+## Tests
+
+`public/logic.js` holds the plain functions (noise level, chart buckets, error messages) without the page,
+so they are tested with Node's built-in test runner, no packages needed:
+
+```sh
+docker build --target test -t noise-frontend-test frontend
+docker run --rm noise-frontend-test
+```
+
+Or with Node 22 installed: `cd frontend && node --test`.
 
 ## Files
 
 - `public/` - the page (HTML, CSS, JS), no build step.
   - `theme.js` - light or dark theme.
+  - `logic.js` - plain functions shared by the views, covered by `tests/`.
   - `app.js` - backend and database status, checked every 10 seconds.
   - `map.js` - the map, the markers and the sensor list.
   - `details.js` - the sensor details view: latest reading, events, recent readings.
   - `history.js` - the noise chart in the details view.
   - `events.js` - the events view with its filters.
+  - `admin.js` - the admin view: forms and tables for locations, sensors and rules.
   - `router.js` - switches the view when the address after `#` changes.
   - `style.css` - layout and colors for both themes.
   - `favicon.svg` - tab icon, three bars in the noise level colors.
+- `tests/logic.test.js` - tests for `logic.js` (`node --test`).
+- `Dockerfile` - the `test` stage runs the tests, the last stage is the nginx image Compose uses.
 - `nginx/default.conf.template` - serves the page and forwards `/api/` to the backend.
   The official nginx image fills in `${BACKEND_URL}` when the container starts.
 
