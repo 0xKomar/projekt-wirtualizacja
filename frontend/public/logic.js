@@ -1,6 +1,13 @@
 // Plain functions without the page (no DOM, no fetch), shared by the views
 // and tested with node --test (tests/logic.test.js).
 
+// Text from the API for innerHTML templates. Quotes are encoded too, so it is
+// also safe inside a quoted attribute like aria-label="...".
+const HTML_CODES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+function escapeHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (char) => HTML_CODES[char]);
+}
+
 // Level from the latest average: below 55 quiet, 55-70 medium, above 70 loud.
 // The name is also the CSS class that gives the color.
 function noiseLevel(device) {
@@ -73,5 +80,5 @@ function ruleCondition(rule) {
 
 // Node (tests) loads this file as a module, the browser as a plain script.
 if (typeof module === "object") {
-  module.exports = { noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition };
+  module.exports = { escapeHtml, noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition };
 }

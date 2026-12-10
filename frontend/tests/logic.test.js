@@ -1,10 +1,18 @@
 // Run with: node --test (see frontend/README.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
+const { escapeHtml, noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
 
 const reading = (time, avg, min = avg - 2, max = avg + 2) =>
   ({ measured_at: time, db_avg: avg, db_min: min, db_max: max });
+
+test("escapeHtml encodes markup and quotes", () => {
+  const name = `Night "quiet" <img src=x onerror=alert(1)> & co's`;
+  assert.equal(escapeHtml(name), "Night &quot;quiet&quot; &lt;img src=x onerror=alert(1)&gt; &amp; co&#39;s");
+  assert.ok(!escapeHtml('x" onfocus="alert(1)').includes('"'));
+  assert.equal(escapeHtml(null), "");
+  assert.equal(escapeHtml(42), "42");
+});
 
 test("noiseLevel uses the 55 and 70 dB limits", () => {
   const level = (value) => noiseLevel({ online: true, last_reading: { db_avg: value } });

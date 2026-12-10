@@ -17,13 +17,6 @@ function shortValue(device) {
   return device.last_reading ? Math.round(device.last_reading.db_avg) : "-";
 }
 
-// Names come from the API, so never put them into HTML as they are.
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
-
 // "12 s ago" or "3 min ago".
 function timeAgo(isoTime) {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(isoTime)) / 1000));
