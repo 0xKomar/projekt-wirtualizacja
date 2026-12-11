@@ -46,7 +46,7 @@ The part of the address after `#` picks the view, without reloading the page (th
 - All events, newest first: too loud for too long, went offline, back online. Refreshed every 10 seconds.
 - Filters: sensor, type, and a time range ("From", "To" in local time). They go to the API as
   `device_id`, `type`, `from` and `to`, so the backend does the filtering.
-- The first 50 events are shown, "Show more" loads 50 more (up to 1000, the API limit).
+- 50 events per page, "Newer" and "Older" move between pages (`limit` and `offset` in the API).
 - Each event links to its sensor. "Acknowledge" marks it as seen, the count on top shows how many are not.
 
 ## Admin
