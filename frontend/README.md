@@ -31,9 +31,11 @@ The part of the address after `#` picks the view, without reloading the page (th
 ## Sensor details
 
 - Latest reading (avg, min, max), location, and whether the sensor is online. Refreshed every 10 seconds.
-- Noise over time for the last 1 h, 6 h or 24 h (Chart.js 4.4.1 from unpkg, pinned with an integrity hash):
-  the average line with a min-max band, grouped into 1, 5 or 15 minute buckets, plus the average, quietest
-  and loudest value of the range. The chart is refreshed every minute.
+- Noise over time for the last 1 h, 6 h, 24 h or 7 days (Chart.js 4.4.1 from unpkg, pinned with an integrity hash):
+  the average line with a min-max band, plus the average, quietest and loudest value of the range.
+  1 h and 6 h group the raw readings into 1 or 5 minute buckets in the browser; 24 h and 7 days use the
+  hourly buckets from `GET /api/devices/{id}/readings/hourly`, so they need one small request.
+  The chart is refreshed every minute.
 - The last 20 events of the sensor: too loud for too long, went offline, back online.
   "Acknowledge" marks an event as seen (`PATCH /api/events/{id}`).
 - The last 20 readings in a table.

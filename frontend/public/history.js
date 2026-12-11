@@ -1,10 +1,12 @@
-// Noise over time for the details view: 1 h, 6 h or 24 h on a Chart.js chart.
-// Readings are grouped into time buckets, each with its average, min and max.
-// Hours -> bucket size and the step between time labels, in minutes.
+// Noise over time for the details view: 1 h, 6 h, 24 h or 7 days on a Chart.js chart.
+// Each point is a time bucket with its average, min and max. Short ranges group
+// the raw readings here, long ones use the hourly buckets from the backend.
+// Hours -> bucket size in minutes (or hourly) and the step between time labels.
 const RANGES = {
   1: { bucket: 1, step: 10 },
   6: { bucket: 5, step: 60 },
-  24: { bucket: 15, step: 240 },
+  24: { hourly: true, step: 240 },
+  168: { hourly: true, step: 1440 },
 };
 
 let historyHours = 1;
@@ -33,6 +35,26 @@ async function fetchReadings(id, hours) {
 
 // A color from style.css ("#6b7280") as rgba with the given opacity,
 // because the canvas does not understand CSS variables.
+async function fetchPoints(id, hours) {
+  if (RANGES[hours].hourly) {
+    return fromHourly((await getJson(`/api/devices/${id}/readings/hourly?hours=${hours}`)) || []);
+  }
+  return toBuckets(await fetchReadings(id, hours), RANGES[hours].bucket);
+}
+
+function rangeLabel(hours) {
+  return hours >= 48 ? `${hours / 24} d` : `${hours} h`;
+}
+
+// Time label on the x axis: the day for the 7 day range, the hour otherwise.
+function tickLabel(value) {
+  const date = new Date(value);
+  if (RANGES[historyHours].step >= 1440) {
+    return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
+  }
+  return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
 function cssColor(name, alpha = 1) {
   const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -94,17 +116,19 @@ function drawChart() {
           min: Date.now() - historyHours * 3600 * 1000,
           max: Date.now(),
           grid: { color: grid },
-          // Labels on round times (14:00, 14:10...), not wherever the range starts.
+          // Labels on round local times (14:00, 14:10..., midnight for days),
+          // not wherever the range starts.
           afterBuildTicks: (axis) => {
             const step = RANGES[historyHours].step * 60 * 1000;
+            const shift = new Date().getTimezoneOffset() * 60 * 1000;
             axis.ticks = [];
-            for (let time = Math.ceil(axis.min / step) * step; time <= axis.max; time += step) {
+            for (let time = Math.ceil((axis.min - shift) / step) * step + shift; time <= axis.max; time += step) {
               axis.ticks.push({ value: time });
             }
           },
           ticks: {
             color: muted,
-            callback: (value) => new Date(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+            callback: tickLabel,
           },
         },
         y: {
@@ -135,11 +159,11 @@ async function loadHistory() {
   const id = detailsId;
   const request = ++historyRequest;
   try {
-    const readings = await fetchReadings(id, historyHours);
+    const points = await fetchPoints(id, historyHours);
     if (request !== historyRequest || id !== detailsId) {
       return; // A newer request or another view took over.
     }
-    historyPoints = toBuckets(readings, RANGES[historyHours].bucket);
+    historyPoints = points;
     showStats();
     drawChart();
   } catch {
@@ -158,7 +182,7 @@ function setRange(hours) {
 // Section with range buttons, stats and the chart.
 function historySection() {
   const buttons = Object.keys(RANGES)
-    .map((hours) => `<button type="button" data-hours="${hours}" onclick="setRange(${hours})">${hours} h</button>`)
+    .map((hours) => `<button type="button" data-hours="${hours}" onclick="setRange(${hours})">${rangeLabel(hours)}</button>`)
     .join("");
   return `
     <section>
