@@ -1,14 +1,15 @@
 // Events view (#/events): all events, newest first, filtered by sensor, type
-// and time. Uses eventsList() and acknowledge() from details.js.
-const EVENTS_STEP = 50;
-let eventsLimit = EVENTS_STEP;
+// and time, 50 per page. Uses eventsList() and acknowledge() from details.js.
+const EVENTS_PAGE = 50;
+let eventsPage = 0;
 let eventsTimer = null;
 let eventsRequest = 0;
 
 // Filters from the form as API parameters.
 function eventsParams() {
   const form = document.getElementById("events-filters");
-  const params = new URLSearchParams({ limit: eventsLimit });
+  // One extra event tells whether there is an older page.
+  const params = new URLSearchParams({ limit: EVENTS_PAGE + 1, offset: eventsPage * EVENTS_PAGE });
   if (form.device.value) {
     params.set("device_id", form.device.value);
   }
@@ -52,17 +53,23 @@ async function loadEvents() {
     if (request !== eventsRequest) {
       return; // Filters changed while waiting, a newer request is on its way.
     }
-    const events = found || [];
+    const older = (found || []).length > EVENTS_PAGE;
+    const events = (found || []).slice(0, EVENTS_PAGE);
     const names = Object.fromEntries((devices || []).map((device) => [device.id, device.name]));
     fillSensorSelect(devices || []);
     list.innerHTML = eventsList(events, names, "No events match these filters");
-    const more = events.length === eventsLimit && eventsLimit < 1000;
-    if (more) {
-      list.insertAdjacentHTML("beforeend", '<button class="more-events" type="button">Show more</button>');
+    if (eventsPage > 0 || older) {
+      list.insertAdjacentHTML("beforeend", `
+        <div class="pager">
+          <button type="button" data-page="-1"${eventsPage > 0 ? "" : " disabled"}>Newer</button>
+          <span>Page ${eventsPage + 1}</span>
+          <button type="button" data-page="1"${older ? "" : " disabled"}>Older</button>
+        </div>`);
     }
+    const first = eventsPage * EVENTS_PAGE + 1;
     const unseen = events.filter((event) => !event.acknowledged).length;
-    document.getElementById("events-count").textContent =
-      `${events.length}${more ? "+" : ""} shown, ${unseen} not acknowledged`;
+    document.getElementById("events-count").textContent = events.length === 0 ? "" :
+      `${first}-${first + events.length - 1} shown, ${unseen} of them not acknowledged`;
   } catch (error) {
     if (request === eventsRequest) {
       list.innerHTML = `<p class="muted">Could not load events (${escapeHtml(error.message)})</p>`;
@@ -85,22 +92,23 @@ function closeEvents() {
   document.getElementById("events-view").hidden = true;
 }
 
-// Any filter change starts again from the first EVENTS_STEP events.
+// Any filter change starts again from the first page.
 const eventsForm = document.getElementById("events-filters");
 eventsForm.addEventListener("change", () => {
-  eventsLimit = EVENTS_STEP;
+  eventsPage = 0;
   loadEvents();
 });
 eventsForm.addEventListener("reset", () => {
-  eventsLimit = EVENTS_STEP;
+  eventsPage = 0;
   setTimeout(loadEvents); // After the browser has cleared the inputs.
 });
 document.getElementById("events-list").addEventListener("click", (e) => {
   const button = e.target.closest("button");
   if (button?.classList.contains("ack")) {
     acknowledge(button, loadEvents);
-  } else if (button?.classList.contains("more-events")) {
-    eventsLimit = Math.min(eventsLimit + EVENTS_STEP, 1000);
+  } else if (button?.dataset.page) {
+    eventsPage = Math.max(0, eventsPage + Number(button.dataset.page));
+    document.getElementById("events-view").scrollTop = 0; // New page starts at the top.
     loadEvents();
   }
 });

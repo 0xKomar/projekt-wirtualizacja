@@ -43,6 +43,12 @@ function toBuckets(readings, minutes) {
     .map((b) => ({ time: b.time, avg: b.sum / b.count, min: b.min, max: b.max, count: b.count }));
 }
 
+// Hourly buckets from the API (GET /api/devices/{id}/readings/hourly) as the
+// same points that toBuckets() makes.
+function fromHourly(hours) {
+  return hours.map((h) => ({ time: Date.parse(h.hour), avg: h.db_avg, min: h.db_min, max: h.db_max, count: h.count }));
+}
+
 // Average, quietest and loudest over the whole range.
 function rangeStats(points) {
   const count = points.reduce((total, p) => total + p.count, 0);
@@ -80,5 +86,5 @@ function ruleCondition(rule) {
 
 // Node (tests) loads this file as a module, the browser as a plain script.
 if (typeof module === "object") {
-  module.exports = { escapeHtml, noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition };
+  module.exports = { escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition };
 }

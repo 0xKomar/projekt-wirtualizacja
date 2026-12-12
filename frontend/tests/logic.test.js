@@ -1,7 +1,7 @@
 // Run with: node --test (see frontend/README.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { escapeHtml, noiseLevel, toBuckets, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
+const { escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
 
 const reading = (time, avg, min = avg - 2, max = avg + 2) =>
   ({ measured_at: time, db_avg: avg, db_min: min, db_max: max });
@@ -40,6 +40,15 @@ test("toBuckets groups readings by time, oldest first", () => {
 
 test("toBuckets of no readings is empty", () => {
   assert.deepEqual(toBuckets([], 1), []);
+});
+
+test("fromHourly turns API buckets into chart points", () => {
+  const points = fromHourly([
+    { hour: "2026-12-08T05:00:00Z", db_avg: 56.5, db_min: 43.6, db_max: 82.2, count: 358 },
+    { hour: "2026-12-08T06:00:00Z", db_avg: 60.7, db_min: 49.2, db_max: 84.1, count: 200 },
+  ]);
+  assert.deepEqual(points[1], { time: Date.parse("2026-12-08T06:00:00Z"), avg: 60.7, min: 49.2, max: 84.1, count: 200 });
+  assert.equal(rangeStats(points).count, 558);
 });
 
 test("rangeStats weights each bucket by its number of readings", () => {

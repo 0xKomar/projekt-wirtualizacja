@@ -539,7 +539,7 @@ h2 {
 .filters select,
 .filters input,
 .filters button,
-.more-events {
+.pager button {
   padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
   border-radius: 8px;
@@ -549,16 +549,27 @@ h2 {
   font-size: 0.85rem;
 }
 .filters button,
-.more-events {
+.pager button {
   cursor: pointer;
+}
+.pager button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 /* Dark calendar icons in the date inputs. */
 [data-theme="dark"] .filters {
   color-scheme: dark;
 }
-.more-events {
-  display: block;
-  margin: 12px auto 0;
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.pager button {
   padding: 6px 16px;
 }
 .events a {
