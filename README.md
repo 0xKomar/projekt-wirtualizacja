@@ -85,7 +85,7 @@ If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 Stop everything with `docker compose down`. The database stays in the `postgres_data` volume.
 `docker compose down -v` deletes that volume and its data; use it only for disposable local data.
 
-More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md),
+More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).
 
 ## Deploy on a server
@@ -121,6 +121,20 @@ demo/api.sh http://<server>:<FRONTEND_PORT>   # deployed app
 It needs only bash and curl and ends with an error when a code differs from the expected one,
 so it also works as a quick check after a deploy. The demo location and device it adds stay in the database
 and show up on the map.
+
+## Tests
+
+All automated tests run with one command (only Docker is needed):
+
+```sh
+./test.sh
+```
+
+It builds the test images and runs, in order, the backend API tests (pytest),
+the simulator tests (unittest) and the frontend logic tests (`node --test`).
+It stops at the first failing suite and exits with a non-zero code.
+How each suite works: [backend/README.md](backend/README.md#tests), [frontend/README.md](frontend/README.md#tests),
+[simulator/README.md](simulator/README.md).
 
 ## Team
 
