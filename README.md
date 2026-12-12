@@ -54,9 +54,11 @@ You need Docker with Docker Compose.
 ```sh
 git clone https://github.com/0xKomar/projekt-wirtualizacja.git
 cd projekt-wirtualizacja
-cp .env.example .env    # then set POSTGRES_PASSWORD
 docker compose up --build
 ```
+
+No `.env` is needed for a local run: every setting in `docker-compose.yml` has a default
+(the same values as in `.env.example`).
 
 Compose starts three containers: `db`, `backend` and `frontend`. The backend waits until the database is healthy.
 On the first start with an empty `postgres_data` volume, PostgreSQL applies the
@@ -75,14 +77,15 @@ docker compose --profile sim up --build
 
 Six sensors around Poznań then send a reading every 10 seconds (`SIM_INTERVAL` in `.env`).
 
-Configuration lives in `.env`, which git ignores, so passwords never reach the repository.
+To change a setting, copy `.env.example` to `.env` and edit it; git ignores `.env`, so real passwords
+never reach the repository. The default database password is only for local runs.
 If port 8080 is already in use, change `FRONTEND_PORT` in `.env`.
 If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 
 Stop everything with `docker compose down`. The database stays in the `postgres_data` volume.
 `docker compose down -v` deletes that volume and its data; use it only for disposable local data.
 
-More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md),
+More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).
 
 ## Deploy on a server
@@ -92,7 +95,7 @@ The same steps work on a server with Docker:
 ```sh
 git clone https://github.com/0xKomar/projekt-wirtualizacja.git
 cd projekt-wirtualizacja
-cp .env.example .env    # strong POSTGRES_PASSWORD, FRONTEND_PORT = the public port
+cp .env.example .env    # required here: strong POSTGRES_PASSWORD, FRONTEND_PORT = the public port
 docker compose up -d --build
 ```
 
@@ -118,6 +121,20 @@ demo/api.sh http://<server>:<FRONTEND_PORT>   # deployed app
 It needs only bash and curl and ends with an error when a code differs from the expected one,
 so it also works as a quick check after a deploy. The demo location and device it adds stay in the database
 and show up on the map.
+
+## Tests
+
+All automated tests run with one command (only Docker is needed):
+
+```sh
+./test.sh
+```
+
+It builds the test images and runs, in order, the backend API tests (pytest),
+the simulator tests (unittest) and the frontend logic tests (`node --test`).
+It stops at the first failing suite and exits with a non-zero code.
+How each suite works: [backend/README.md](backend/README.md#tests), [frontend/README.md](frontend/README.md#tests),
+[simulator/README.md](simulator/README.md).
 
 ## Team
 
