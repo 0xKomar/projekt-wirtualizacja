@@ -1,14 +1,16 @@
+# Every setting has a default, so a fresh clone starts without an .env file.
+# Values in .env (see .env.example) override the defaults.
 services:
   db:
     image: postgres:17.11-bookworm
     # Comes back after a crash or a server reboot, unless stopped by hand.
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      DB_PORT: ${DB_PORT:?Set DB_PORT in .env}
-    command: ["postgres", "-p", "${DB_PORT:?Set DB_PORT in .env}"]
+      POSTGRES_DB: ${POSTGRES_DB:-iot_noise}
+      POSTGRES_USER: ${POSTGRES_USER:-iot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      DB_PORT: ${DB_PORT:-5432}
+    command: ["postgres", "-p", "${DB_PORT:-5432}"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -29,15 +31,15 @@ services:
       target: runtime
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      DB_HOST: ${DB_HOST:?Set DB_HOST in .env}
-      DB_PORT: ${DB_PORT:?Set DB_PORT in .env}
-      BACKEND_PORT: ${BACKEND_PORT:?Set BACKEND_PORT in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-iot_noise}
+      POSTGRES_USER: ${POSTGRES_USER:-iot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      BACKEND_PORT: ${BACKEND_PORT:-8000}
       DEVICE_OFFLINE_AFTER_SECONDS: ${DEVICE_OFFLINE_AFTER_SECONDS:-60}
     ports:
-      - "127.0.0.1:${BACKEND_PORT:?Set BACKEND_PORT in .env}:${BACKEND_PORT:?Set BACKEND_PORT in .env}"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:${BACKEND_PORT:-8000}"
     depends_on:
       db:
         condition: service_healthy
@@ -59,9 +61,9 @@ services:
     build: ./frontend
     restart: unless-stopped
     environment:
-      BACKEND_URL: ${BACKEND_URL:?Set BACKEND_URL in .env}
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
     ports:
-      - "${FRONTEND_PORT:?Set FRONTEND_PORT in .env}:80"
+      - "${FRONTEND_PORT:-8080}:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -74,7 +76,7 @@ services:
     profiles: ["sim"]
     # No restart: on a 401 it stops on purpose instead of retrying with a bad key.
     environment:
-      SIM_API_URL: ${BACKEND_URL:?Set BACKEND_URL in .env}
+      SIM_API_URL: ${BACKEND_URL:-http://backend:8000}
       SIM_INTERVAL: ${SIM_INTERVAL:-10}
     volumes:
       - simulator_data:/data

@@ -54,9 +54,11 @@ You need Docker with Docker Compose.
 ```sh
 git clone https://github.com/0xKomar/projekt-wirtualizacja.git
 cd projekt-wirtualizacja
-cp .env.example .env    # then set POSTGRES_PASSWORD
 docker compose up --build
 ```
+
+No `.env` is needed for a local run: every setting in `docker-compose.yml` has a default
+(the same values as in `.env.example`).
 
 Compose starts three containers: `db`, `backend` and `frontend`. The backend waits until the database is healthy.
 On the first start with an empty `postgres_data` volume, PostgreSQL applies the
@@ -75,7 +77,8 @@ docker compose --profile sim up --build
 
 Six sensors around Poznań then send a reading every 10 seconds (`SIM_INTERVAL` in `.env`).
 
-Configuration lives in `.env`, which git ignores, so passwords never reach the repository.
+To change a setting, copy `.env.example` to `.env` and edit it; git ignores `.env`, so real passwords
+never reach the repository. The default database password is only for local runs.
 If port 8080 is already in use, change `FRONTEND_PORT` in `.env`.
 If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 
@@ -92,7 +95,7 @@ The same steps work on a server with Docker:
 ```sh
 git clone https://github.com/0xKomar/projekt-wirtualizacja.git
 cd projekt-wirtualizacja
-cp .env.example .env    # strong POSTGRES_PASSWORD, FRONTEND_PORT = the public port
+cp .env.example .env    # required here: strong POSTGRES_PASSWORD, FRONTEND_PORT = the public port
 docker compose up -d --build
 ```
 
