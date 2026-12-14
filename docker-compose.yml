@@ -8,6 +8,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-iot_noise}
       POSTGRES_USER: ${POSTGRES_USER:-iot}
+      # Local default only (the database has no published port). On a server set a strong one in .env.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
       DB_PORT: ${DB_PORT:-5432}
     command: ["postgres", "-p", "${DB_PORT:-5432}"]

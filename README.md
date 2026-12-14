@@ -99,6 +99,9 @@ cp .env.example .env    # required here: strong POSTGRES_PASSWORD, FRONTEND_PORT
 docker compose up -d --build
 ```
 
+Do not skip `.env` here: without it Compose falls back to the local default password `change_me`.
+Check before the first start: `docker compose config | grep POSTGRES_PASSWORD` must not show `change_me`.
+
 - Open only `FRONTEND_PORT` in the firewall. The backend listens on localhost only and the database has no port,
   so everything from outside goes through nginx and `/api/`.
 - A device sends its readings to `http://<server>:<FRONTEND_PORT>/api/readings` with its `X-Device-Key`.
