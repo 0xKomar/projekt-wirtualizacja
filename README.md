@@ -42,6 +42,7 @@ The frontend talks only to the backend, and the database is reachable only insid
 backend/     REST API (container)
 frontend/    web app with the map (container, nginx)
 firmware/    ESP32 sensor code
+hardware/    3D-printed cases for the sensor and the keychain display
 simulator/   virtual sensors for testing and demos
 demo/        curl walkthrough of the API
 db/          PostgreSQL schema and first-run seed
