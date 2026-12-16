@@ -57,8 +57,9 @@ cd projekt-wirtualizacja
 docker compose up --build
 ```
 
-No `.env` is needed for a local run: every setting in `docker-compose.yml` has a default
-(the same values as in `.env.example`).
+No `.env` is needed: every setting in `docker-compose.yml` has a default
+(the same values as in `.env.example`). There is no default database password: on the first start
+the `db-password` container makes a random one and keeps it in the `db_password` volume.
 
 Compose starts three containers: `db`, `backend` and `frontend`. The backend waits until the database is healthy.
 On the first start with an empty `postgres_data` volume, PostgreSQL applies the
@@ -78,12 +79,13 @@ docker compose --profile sim up --build
 Six sensors around Poznań then send a reading every 10 seconds (`SIM_INTERVAL` in `.env`).
 
 To change a setting, copy `.env.example` to `.env` and edit it; git ignores `.env`, so real passwords
-never reach the repository. The default database password is only for local runs.
+never reach the repository.
 If port 8080 is already in use, change `FRONTEND_PORT` in `.env`.
 If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 
 Stop everything with `docker compose down`. The database stays in the `postgres_data` volume.
-`docker compose down -v` deletes that volume and its data; use it only for disposable local data.
+`docker compose down -v` deletes that volume and its data (and the random password with it);
+use it only for disposable local data.
 
 More details: [backend/README.md](backend/README.md), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).
@@ -95,12 +97,10 @@ The same steps work on a server with Docker:
 ```sh
 git clone https://github.com/0xKomar/projekt-wirtualizacja.git
 cd projekt-wirtualizacja
-cp .env.example .env    # required here: strong POSTGRES_PASSWORD, FRONTEND_PORT = the public port
+cp .env.example .env    # optional: FRONTEND_PORT = the public port
 docker compose up -d --build
 ```
 
-Do not skip `.env` here: without it Compose falls back to the local default password `change_me`.
-Check before the first start: `docker compose config | grep POSTGRES_PASSWORD` must not show `change_me`.
 
 - Open only `FRONTEND_PORT` in the firewall. The backend listens on localhost only and the database has no port,
   so everything from outside goes through nginx and `/api/`.
