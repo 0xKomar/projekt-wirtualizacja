@@ -1,0 +1,7 @@
+# Several backend replicas behind nginx:
+#   docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --build --scale backend=3
+# The replicas cannot share one host port, so this file removes it.
+# The API stays reachable through nginx at http://localhost:8080/api/.
+services:
+  backend:
+    ports: !reset []
