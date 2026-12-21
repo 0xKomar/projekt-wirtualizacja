@@ -404,8 +404,8 @@
       "gridPos": {
         "x": 0,
         "y": 21,
-        "w": 24,
-        "h": 7
+        "w": 12,
+        "h": 8
       },
       "targets": [
         {
@@ -416,6 +416,60 @@
           },
           "expr": "sum by (status) (rate(http_requests_total{path=~\"/api/.*\"}[1m]))",
           "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "lineInterpolation": "smooth"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Cache hits and misses",
+      "description": "Cached GET requests per second: hit = answered from Redis, miss = from the database, error = Redis down.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (rate(noise_cache_requests_total[1m]))",
+          "legendFormat": "{{result}}"
         }
       ],
       "fieldConfig": {
