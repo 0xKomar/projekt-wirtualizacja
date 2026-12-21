@@ -159,7 +159,8 @@ All automated tests run with one command (only Docker is needed):
 ```
 
 It builds the test images and runs, in order, the backend API tests (pytest),
-the simulator tests (unittest) and the frontend logic tests (`node --test`).
+the simulator tests (unittest), the exit code of `demo/load_test.py` (unittest)
+and the frontend logic tests (`node --test`).
 It stops at the first failing suite and exits with a non-zero code.
 How each suite works: [backend/README.md](backend/README.md#tests), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).

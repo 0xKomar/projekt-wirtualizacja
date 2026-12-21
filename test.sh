@@ -18,6 +18,9 @@ echo "== Simulator (unittest)"
 docker build -q -t "$run-simulator" simulator >/dev/null
 docker run --rm -v "$PWD/simulator":/app:ro "$run-simulator" python -m unittest
 
+echo "== Load test script (unittest)"
+docker run --rm -v "$PWD/demo":/app:ro "$run-simulator" python -m unittest test_load_test
+
 echo "== Frontend (node --test)"
 docker build -q --target test -t "$run-frontend" frontend >/dev/null
 docker run --rm "$run-frontend"
