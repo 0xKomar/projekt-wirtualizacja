@@ -23,6 +23,7 @@ def one_request(url):
     except urllib.error.HTTPError as error:
         status = error.code
         backend = error.headers.get("X-Backend", "?")
+        error.close()
     except OSError:
         status = "error"
         backend = "-"

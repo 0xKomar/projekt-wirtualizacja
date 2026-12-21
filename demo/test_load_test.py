@@ -23,12 +23,15 @@ class LoadTestExitCode(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
         cls.base = f"http://127.0.0.1:{cls.server.server_port}"
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
+        cls.thread.join()
+        cls.server.server_close()
 
     def run_load_test(self, url):
         sys.argv = ["load_test.py", url, "10", "2"]
