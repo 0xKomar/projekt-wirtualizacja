@@ -3,6 +3,7 @@
 Usage: python3 demo/load_test.py [URL] [REQUESTS] [WORKERS]
 Default: http://localhost:8080/api/devices 2000 20
 Needs only Python 3 (standard library).
+Exit code 1 when any request did not get 200, so it also works as a check.
 """
 import sys
 import time
@@ -50,6 +51,12 @@ def main():
     for backend, count in Counter(result[1] for result in results).most_common():
         print(f"  {backend}: {count}")
 
+    failed = sum(1 for result in results if result[0] != 200)
+    if failed:
+        print(f"FAILED: {failed} of {total} requests did not get 200")
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

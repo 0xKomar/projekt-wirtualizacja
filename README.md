@@ -122,7 +122,8 @@ python3 demo/load_test.py http://localhost:8080/api/devices 1000 20
 ```
 
 The load test sends parallel requests and prints requests per second, latency and which replica answered
-(nginx adds the `X-Backend` header). The nginx log shows the same for every request:
+(nginx adds the `X-Backend` header). It ends with exit code 1 when any request did not get `200`.
+The nginx log shows the same for every request:
 `docker compose logs frontend` prints `backend=<replica address>` on each line.
 
 Our run on the 2-CPU server: 1000 requests to `/api/devices`, 20 at a time, all `200`,
