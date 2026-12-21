@@ -38,6 +38,7 @@ from app.database import (
     create_database_engine,
     create_schema,
 )
+from app.cache import redis_client, setup_cache
 from app.metrics import setup_metrics
 from app.models import AlertRule, ChangeHistory, Device, Event, Location, Reading
 
@@ -308,7 +309,10 @@ async def monitor_offline_events(application: FastAPI) -> None:
 
 
 def create_app(
-    *, engine: Engine | None = None, api_settings: ApiSettings | None = None
+    *,
+    engine: Engine | None = None,
+    api_settings: ApiSettings | None = None,
+    cache_client: Any = None,
 ) -> FastAPI:
     api_settings = api_settings or ApiSettings()
     initialize_schema = engine is None
@@ -338,6 +342,8 @@ def create_app(
     application.state.event_scan_interval_seconds = (
         api_settings.event_scan_interval_seconds
     )
+    # Cache first, so the metrics middleware (added last, runs first) counts cache hits too.
+    setup_cache(application, cache_client or redis_client(api_settings.redis_url))
     setup_metrics(application)
 
     @application.exception_handler(RequestValidationError)

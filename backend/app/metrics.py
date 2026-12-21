@@ -16,8 +16,9 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
-from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily
 from sqlalchemy import func, select
+from starlette.routing import Match
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -87,6 +88,36 @@ class DatabaseCollector:
         yield from (devices, level, readings, open_events, database_up)
 
 
+class CacheCollector:
+    """Redis cache hits, misses and errors of this process (app/cache.py)."""
+
+    def __init__(self, application: FastAPI) -> None:
+        self.application = application
+
+    def collect(self):
+        requests = CounterMetricFamily(
+            "noise_cache_requests", "Cached GET requests by result", labels=["result"]
+        )
+        stats = getattr(self.application.state, "cache_stats", {})
+        for result in ("hit", "miss", "error"):
+            requests.add_metric([result], stats.get(result, 0))
+        yield requests
+
+
+def route_template(application: FastAPI, request: Request) -> str:
+    """The route template ("/api/devices/{device_id}"), not the real path,
+    so every device does not get its own series. A cache hit never reaches
+    the router, so the template is looked up here too."""
+    route = request.scope.get("route")
+    if route is not None:
+        return route.path
+    for route in application.routes:
+        match, _ = route.matches(request.scope)
+        if match == Match.FULL:
+            return route.path
+    return "unknown"
+
+
 def setup_metrics(application: FastAPI) -> None:
     # One registry per app, so tests can create many apps.
     registry = CollectorRegistry()
@@ -104,15 +135,13 @@ def setup_metrics(application: FastAPI) -> None:
         registry=registry,
     )
     registry.register(DatabaseCollector(application))
+    registry.register(CacheCollector(application))
 
     @application.middleware("http")
     async def count_requests(request: Request, call_next):
         started = time.perf_counter()
         response = await call_next(request)
-        # The route template ("/api/devices/{device_id}"), not the real path,
-        # so every device does not get its own series.
-        route = request.scope.get("route")
-        path = getattr(route, "path", "unknown")
+        path = route_template(application, request)
         requests.labels(request.method, path, str(response.status_code)).inc()
         duration.labels(request.method, path).observe(time.perf_counter() - started)
         return response

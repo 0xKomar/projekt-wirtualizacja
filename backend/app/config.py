@@ -25,3 +25,5 @@ class Settings(BaseSettings):
 class ApiSettings(BaseSettings):
     device_offline_after_seconds: int = Field(default=60, gt=0)
     event_scan_interval_seconds: int = Field(default=5, gt=0, le=300)
+    # Empty: no cache (tests). Compose sets redis://redis:6379/0.
+    redis_url: str = ""
