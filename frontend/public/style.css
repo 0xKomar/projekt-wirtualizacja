@@ -711,9 +711,10 @@ h2 {
 
 /* Phone: the list goes to the bottom, above the legend. */
 @media (max-width: 700px) {
+  /* Above the legend, which takes two rows on a phone. */
   .sensors {
     top: auto;
-    bottom: 80px;
+    bottom: 116px;
     left: 16px;
     width: auto;
     max-height: 30vh;

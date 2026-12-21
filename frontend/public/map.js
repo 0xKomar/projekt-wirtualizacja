@@ -1,6 +1,8 @@
 // Map of Poznań, centred on the old town.
 const map = L.map("map", { zoomControl: false }).setView([52.4064, 16.9252], 13);
 L.control.zoom({ position: "bottomright" }).addTo(map);
+// Plain "Leaflet" credit, without the flag icon Leaflet adds by default.
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
 
 // OpenStreetMap tiles, shown in gray so the colored sensors stand out.
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
