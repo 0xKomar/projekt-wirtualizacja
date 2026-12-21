@@ -66,11 +66,28 @@ CREATE TABLE IF NOT EXISTS events (
         FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (id) ON DELETE RESTRICT
 );
 
+-- Historical rows intentionally have no resource foreign key so they survive deletion.
+CREATE TABLE IF NOT EXISTS change_history (
+    id SERIAL PRIMARY KEY,
+    resource VARCHAR(32) NOT NULL,
+    record_id INTEGER NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    changed_by VARCHAR(100) NOT NULL,
+    changed_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    changes JSON NOT NULL,
+    CONSTRAINT ck_change_history_resource
+        CHECK (resource IN ('location', 'device', 'alert_rule')),
+    CONSTRAINT ck_change_history_action
+        CHECK (action IN ('create', 'update', 'delete'))
+);
+
 CREATE INDEX IF NOT EXISTS ix_devices_location_id ON devices (location_id);
 CREATE INDEX IF NOT EXISTS ix_readings_device_id ON readings (device_id);
 CREATE INDEX IF NOT EXISTS ix_alert_rules_device_id ON alert_rules (device_id);
 CREATE INDEX IF NOT EXISTS ix_events_device_id ON events (device_id);
 CREATE INDEX IF NOT EXISTS ix_events_alert_rule_id ON events (alert_rule_id);
 CREATE INDEX IF NOT EXISTS ix_events_type ON events (type);
+CREATE INDEX IF NOT EXISTS ix_change_history_resource_record_changed_at
+    ON change_history (resource, record_id, changed_at, id);
 
 COMMIT;

@@ -38,7 +38,7 @@ from app.database import (
     create_database_engine,
     create_schema,
 )
-from app.models import AlertRule, Device, Event, Location, Reading
+from app.models import AlertRule, ChangeHistory, Device, Event, Location, Reading
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +192,16 @@ class EventAcknowledgementUpdate(BaseModel):
     acknowledged: bool
 
 
+class ChangeHistoryResponse(BaseModel):
+    id: int
+    resource: Literal["location", "device", "alert_rule"]
+    record_id: int
+    action: Literal["create", "update", "delete"]
+    changed_by: str
+    changed_at: datetime
+    changes: dict[str, Any]
+
+
 def alert_rule_response(rule: AlertRule) -> AlertRuleResponse:
     return AlertRuleResponse(
         id=rule.id,
@@ -201,6 +211,16 @@ def alert_rule_response(rule: AlertRule) -> AlertRuleResponse:
         min_duration_seconds=rule.min_duration_seconds,
         enabled=rule.enabled,
     )
+
+
+def alert_rule_history_values(rule: AlertRule) -> dict[str, Any]:
+    return {
+        "name": rule.name,
+        "device_id": rule.device_id,
+        "threshold_db": rule.threshold_db,
+        "min_duration_seconds": rule.min_duration_seconds,
+        "enabled": rule.enabled,
+    }
 
 
 def event_response(event: Event) -> EventResponse:
@@ -218,6 +238,59 @@ def event_response(event: Event) -> EventResponse:
         description=event.description,
         acknowledged=event.acknowledged,
     )
+
+
+def add_change_history(
+    session: Session,
+    resource: Literal["location", "device", "alert_rule"],
+    record_id: int,
+    action: Literal["create", "update", "delete"],
+    changed_by: str | None,
+    changes: dict[str, Any],
+) -> None:
+    actor = (changed_by or "").strip() or "unknown"
+    session.add(
+        ChangeHistory(
+            resource=resource,
+            record_id=record_id,
+            action=action,
+            changed_by=actor,
+            changes=changes,
+        )
+    )
+
+
+def change_history_response(entry: ChangeHistory) -> ChangeHistoryResponse:
+    changed_at = entry.changed_at
+    if changed_at.tzinfo is None or changed_at.utcoffset() is None:
+        changed_at = changed_at.replace(tzinfo=timezone.utc)
+    else:
+        changed_at = changed_at.astimezone(timezone.utc)
+    return ChangeHistoryResponse(
+        id=entry.id,
+        resource=entry.resource,
+        record_id=entry.record_id,
+        action=entry.action,
+        changed_by=entry.changed_by,
+        changed_at=changed_at,
+        changes=entry.changes,
+    )
+
+
+def list_change_history(
+    session: Session,
+    resource: Literal["location", "device", "alert_rule"],
+    record_id: int,
+) -> list[ChangeHistoryResponse]:
+    entries = session.scalars(
+        select(ChangeHistory)
+        .where(
+            ChangeHistory.resource == resource,
+            ChangeHistory.record_id == record_id,
+        )
+        .order_by(ChangeHistory.changed_at.desc(), ChangeHistory.id.desc())
+    ).all()
+    return [change_history_response(entry) for entry in entries]
 
 
 async def monitor_offline_events(application: FastAPI) -> None:
@@ -322,11 +395,23 @@ def create_app(
         },
     )
     def create_location(
-        payload: LocationCreate, session: DatabaseSession
+        payload: LocationCreate,
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> LocationResponse:
         location = Location(**payload.model_dump())
         session.add(location)
         session.flush()
+        add_change_history(
+            session,
+            "location",
+            location.id,
+            "create",
+            changed_by,
+            {"new": payload.model_dump()},
+        )
         return LocationResponse(
             id=location.id,
             name=location.name,
@@ -380,13 +465,29 @@ def create_app(
         location_id: Annotated[int, Path(gt=0)],
         payload: LocationUpdate,
         session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> LocationResponse:
         location = session.get(Location, location_id)
         if location is None:
             raise HTTPException(status_code=404, detail="Location not found")
+        old_values = {
+            "name": location.name,
+            "lat": location.lat,
+            "lon": location.lon,
+        }
         for field, value in payload.model_dump().items():
             setattr(location, field, value)
         session.flush()
+        add_change_history(
+            session,
+            "location",
+            location.id,
+            "update",
+            changed_by,
+            {"old": old_values, "new": payload.model_dump()},
+        )
         return LocationResponse(
             id=location.id,
             name=location.name,
@@ -404,7 +505,11 @@ def create_app(
         },
     )
     def delete_location(
-        location_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+        location_id: Annotated[int, Path(gt=0)],
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> Response:
         location = session.get(Location, location_id)
         if location is None:
@@ -414,6 +519,11 @@ def create_app(
         )
         if has_devices is not None:
             raise HTTPException(status_code=409, detail="Location has devices")
+        old_values = {
+            "name": location.name,
+            "lat": location.lat,
+            "lon": location.lon,
+        }
         try:
             session.delete(location)
             session.flush()
@@ -422,7 +532,24 @@ def create_app(
             raise HTTPException(
                 status_code=409, detail="Location has devices"
             ) from None
+        add_change_history(
+            session,
+            "location",
+            location_id,
+            "delete",
+            changed_by,
+            {"old": old_values},
+        )
         return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @application.get(
+        "/api/locations/{location_id}/history",
+        response_model=list[ChangeHistoryResponse],
+    )
+    def list_location_change_history(
+        location_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+    ) -> list[ChangeHistoryResponse]:
+        return list_change_history(session, "location", location_id)
 
     def as_utc(value: datetime | None) -> datetime | None:
         if value is None:
@@ -518,6 +645,9 @@ def create_app(
         payload: DeviceUpdate,
         request: Request,
         session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> DeviceResponse:
         device = session.get(Device, device_id)
         if device is None:
@@ -525,9 +655,21 @@ def create_app(
         location = session.get(Location, payload.location_id)
         if location is None:
             raise HTTPException(status_code=404, detail="Location not found")
+        old_values = {"name": device.name, "location_id": device.location_id}
         device.name = payload.name
         device.location = location
         session.flush()
+        add_change_history(
+            session,
+            "device",
+            device.id,
+            "update",
+            changed_by,
+            {
+                "old": old_values,
+                "new": {"name": device.name, "location_id": device.location_id},
+            },
+        )
         return device_response(
             session, device, request.app.state.device_offline_after_seconds
         )
@@ -542,7 +684,11 @@ def create_app(
         },
     )
     def delete_device(
-        device_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+        device_id: Annotated[int, Path(gt=0)],
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> Response:
         device = session.get(Device, device_id)
         if device is None:
@@ -558,6 +704,7 @@ def create_app(
         )
         if has_readings is not None or has_alert_rules is not None or has_events is not None:
             raise HTTPException(status_code=409, detail="Device has dependent records")
+        old_values = {"name": device.name, "location_id": device.location_id}
         try:
             session.delete(device)
             session.flush()
@@ -566,6 +713,14 @@ def create_app(
             raise HTTPException(
                 status_code=409, detail="Device has dependent records"
             ) from None
+        add_change_history(
+            session,
+            "device",
+            device_id,
+            "delete",
+            changed_by,
+            {"old": old_values},
+        )
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @application.post(
@@ -578,7 +733,11 @@ def create_app(
         },
     )
     def create_device(
-        payload: DeviceCreate, session: DatabaseSession
+        payload: DeviceCreate,
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> DeviceCreated:
         if session.get(Location, payload.location_id) is None:
             raise HTTPException(status_code=404, detail="Location not found")
@@ -591,12 +750,29 @@ def create_app(
         )
         session.add(device)
         session.flush()
+        add_change_history(
+            session,
+            "device",
+            device.id,
+            "create",
+            changed_by,
+            {"new": {"name": device.name, "location_id": device.location_id}},
+        )
         return DeviceCreated(
             id=device.id,
             name=payload.name,
             location_id=payload.location_id,
             key=key,
         )
+
+    @application.get(
+        "/api/devices/{device_id}/history",
+        response_model=list[ChangeHistoryResponse],
+    )
+    def list_device_change_history(
+        device_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+    ) -> list[ChangeHistoryResponse]:
+        return list_change_history(session, "device", device_id)
 
     @application.get(
         "/api/devices/{device_id}/readings",
@@ -778,14 +954,35 @@ def create_app(
         },
     )
     def create_alert_rule(
-        payload: AlertRuleCreate, session: DatabaseSession
+        payload: AlertRuleCreate,
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> AlertRuleResponse:
         if payload.device_id is not None and session.get(Device, payload.device_id) is None:
             raise HTTPException(status_code=404, detail="Device not found")
         rule = AlertRule(**payload.model_dump())
         session.add(rule)
         session.flush()
+        add_change_history(
+            session,
+            "alert_rule",
+            rule.id,
+            "create",
+            changed_by,
+            {"new": payload.model_dump()},
+        )
         return alert_rule_response(rule)
+
+    @application.get(
+        "/api/alert-rules/{rule_id}/history",
+        response_model=list[ChangeHistoryResponse],
+    )
+    def list_alert_rule_change_history(
+        rule_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+    ) -> list[ChangeHistoryResponse]:
+        return list_change_history(session, "alert_rule", rule_id)
 
     @application.put(
         "/api/alert-rules/{rule_id}",
@@ -799,15 +996,27 @@ def create_app(
         rule_id: Annotated[int, Path(gt=0)],
         payload: AlertRuleUpdate,
         session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> AlertRuleResponse:
         rule = session.scalar(locked_alert_rule_query(AlertRule.id == rule_id))
         if rule is None:
             raise HTTPException(status_code=404, detail="Alert rule not found")
         if payload.device_id is not None and session.get(Device, payload.device_id) is None:
             raise HTTPException(status_code=404, detail="Device not found")
+        old_values = alert_rule_history_values(rule)
         for field, value in payload.model_dump().items():
             setattr(rule, field, value)
         session.flush()
+        add_change_history(
+            session,
+            "alert_rule",
+            rule.id,
+            "update",
+            changed_by,
+            {"old": old_values, "new": alert_rule_history_values(rule)},
+        )
         return alert_rule_response(rule)
 
     @application.delete(
@@ -820,7 +1029,11 @@ def create_app(
         },
     )
     def delete_alert_rule(
-        rule_id: Annotated[int, Path(gt=0)], session: DatabaseSession
+        rule_id: Annotated[int, Path(gt=0)],
+        session: DatabaseSession,
+        changed_by: Annotated[
+            str | None, Header(alias="X-Changed-By", max_length=100)
+        ] = None,
     ) -> Response:
         rule = session.scalar(locked_alert_rule_query(AlertRule.id == rule_id))
         if rule is None:
@@ -830,12 +1043,21 @@ def create_app(
         )
         if has_events is not None:
             raise HTTPException(status_code=409, detail="Alert rule has events")
+        old_values = alert_rule_history_values(rule)
         try:
             session.delete(rule)
             session.flush()
         except IntegrityError:
             session.rollback()
             raise HTTPException(status_code=409, detail="Alert rule has events") from None
+        add_change_history(
+            session,
+            "alert_rule",
+            rule_id,
+            "delete",
+            changed_by,
+            {"old": old_values},
+        )
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @application.get(

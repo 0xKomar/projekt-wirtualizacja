@@ -126,6 +126,14 @@ It needs only bash and curl and ends with an error when a code differs from the 
 so it also works as a quick check after a deploy. The demo location and device it adds stay in the database
 and show up on the map.
 
+## Change history
+
+Successful creates, updates and deletes of locations, devices and alert rules are
+saved with before/after values. Read it with `/api/locations/{id}/history`,
+`/api/devices/{id}/history` or `/api/alert-rules/{id}/history`; deleted records
+keep their history. `X-Changed-By` is an optional client declaration, not an
+authenticated identity.
+
 ## Tests
 
 All automated tests run with one command (only Docker is needed):
