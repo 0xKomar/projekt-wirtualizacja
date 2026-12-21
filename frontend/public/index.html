@@ -72,6 +72,13 @@
   <main id="admin-view" class="details" hidden>
     <div class="page">
       <section>
+        <div class="filters admin-user">
+          <label>Your name <input id="admin-user" maxlength="100" placeholder="e.g. Michal" autocomplete="name"></label>
+        </div>
+        <p class="muted">Saved with every change in its history ("History" next to each item).
+          It is not checked: anyone can type any name.</p>
+      </section>
+      <section>
         <h3>Locations</h3>
         <div id="admin-locations"></div>
         <form id="location-form" class="filters admin-form">
@@ -109,6 +116,13 @@
           <button type="reset" hidden>Cancel</button>
         </form>
         <p class="form-message" hidden></p>
+      </section>
+      <section id="admin-history" hidden>
+        <h3 id="admin-history-title">History</h3>
+        <div id="admin-history-list"></div>
+        <div class="filters admin-form">
+          <button type="button" data-action="close-history">Close</button>
+        </div>
       </section>
     </div>
   </main>
