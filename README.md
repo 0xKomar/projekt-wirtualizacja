@@ -36,6 +36,40 @@ browser -----> | frontend |
 Each part runs in its own container, managed with Docker Compose.
 The frontend talks only to the backend, and the database is reachable only inside the Compose network.
 
+## API endpoints
+
+All endpoints use JSON. Through the frontend they are under `http://localhost:8080/api/`.
+Details, request bodies and error codes: [backend/README.md](backend/README.md).
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/health` | backend and database status (`/health` works too) |
+| `GET /api/locations` | list locations |
+| `POST /api/locations` | add a location (name, `lat`, `lon`) |
+| `GET /api/locations/{id}` | one location |
+| `PUT /api/locations/{id}` | change a location |
+| `DELETE /api/locations/{id}` | delete a location (409 while a device uses it) |
+| `GET /api/devices` | list sensors with online status and the last reading |
+| `POST /api/devices` | add a sensor; the answer has its key for `X-Device-Key` |
+| `GET /api/devices/{id}` | one sensor |
+| `PUT /api/devices/{id}` | change a sensor's name or location |
+| `DELETE /api/devices/{id}` | delete a sensor (409 while it has readings, rules or events) |
+| `POST /api/readings` | a sensor sends a reading (needs `X-Device-Key`) |
+| `GET /api/devices/{id}/readings` | reading history (`from`, `to`, `limit`) |
+| `GET /api/devices/{id}/readings/hourly` | hourly average, min and max (`hours`) |
+| `GET /api/alert-rules` | list alert rules |
+| `POST /api/alert-rules` | add a rule (noise threshold and duration) |
+| `PUT /api/alert-rules/{id}` | change a rule |
+| `DELETE /api/alert-rules/{id}` | delete a rule (409 when it already made events) |
+| `GET /api/events` | events: too loud, sensor offline or back online (filters, `limit`, `offset`) |
+| `PATCH /api/events/{id}` | acknowledge an event |
+| `GET /api/locations/{id}/history` | change history of a location (also after delete) |
+| `GET /api/devices/{id}/history` | change history of a sensor |
+| `GET /api/alert-rules/{id}/history` | change history of an alert rule |
+
+Changes (POST, PUT, DELETE) can send `X-Changed-By` with a name; it is saved in the history as given, not checked.
+Errors: 400 for bad data, 401 for a wrong device key, 404 for an unknown record, 409 for a conflict.
+
 ## Repository layout
 
 ```
@@ -102,6 +136,8 @@ cp .env.example .env    # optional: FRONTEND_PORT = the public port
 docker compose up -d --build
 ```
 
+If the server already has a database from an earlier version, keep its `.env` with the same `POSTGRES_PASSWORD`.
+PostgreSQL sets the password only when it creates the database, so a new random one would not match.
 
 - Open only `FRONTEND_PORT` in the firewall. The backend listens on localhost only and the database has no port,
   so everything from outside goes through nginx and `/api/`.
