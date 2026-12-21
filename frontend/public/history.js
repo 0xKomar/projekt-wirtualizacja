@@ -89,6 +89,17 @@ function levelGradient(chart, alpha) {
   return gradient;
 }
 
+// Color of one value: green, yellow or red (for points and the tooltip).
+function levelColor(db) {
+  const level = noiseLevel({ online: true, last_reading: { db_avg: db } });
+  return cssColor(`--${level}`);
+}
+
+// Dot on hover in the color of its own value, with a ring in the card color.
+function hoverPoint(context) {
+  return levelColor(context.parsed?.y ?? 0);
+}
+
 // Dashed lines at the 55 and 70 dB limits.
 const limitLines = {
   id: "limitLines",
@@ -125,19 +136,32 @@ function drawChart() {
   }
   const muted = cssColor("--muted");
   const grid = cssColor("--line");
+  const card = cssColor("--color-base-100");
   const line = (key) => historyPoints.map((p) => ({ x: p.time, y: p[key] }));
   historyChart = new Chart(canvas, {
     type: "line",
     data: {
       datasets: [
         // Band from min to max and the average on top, both in the level colors.
-        { label: "Max", data: line("max"), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0 },
+        {
+          label: "Max",
+          data: line("max"),
+          borderWidth: 0,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: hoverPoint,
+          pointHoverBorderColor: card,
+          pointHoverBorderWidth: 2,
+        },
         {
           label: "Min",
           data: line("min"),
           borderWidth: 0,
           pointRadius: 0,
-          pointHoverRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: hoverPoint,
+          pointHoverBorderColor: card,
+          pointHoverBorderWidth: 2,
           fill: "-1",
           backgroundColor: (context) => levelGradient(context.chart, 0.18),
         },
@@ -145,10 +169,12 @@ function drawChart() {
           label: "Average",
           data: line("avg"),
           borderColor: (context) => levelGradient(context.chart, 1),
-          pointBackgroundColor: (context) => levelGradient(context.chart, 1),
           borderWidth: 2.5,
           pointRadius: 0,
-          pointHoverRadius: 4,
+          pointHoverRadius: 5,
+          pointHoverBackgroundColor: hoverPoint,
+          pointHoverBorderColor: card,
+          pointHoverBorderWidth: 2,
           tension: 0.3,
         },
       ],
@@ -161,9 +187,15 @@ function drawChart() {
       plugins: {
         legend: { display: false },
         tooltip: {
+          // Highest value on top: max, average, min.
+          itemSort: (a, b) => b.parsed.y - a.parsed.y,
           callbacks: {
             title: (items) => new Date(items[0].parsed.x).toLocaleString("en-GB"),
             label: (item) => `${item.dataset.label}: ${item.parsed.y.toFixed(1)} dB`,
+            labelColor: (item) => {
+              const color = levelColor(item.parsed.y);
+              return { borderColor: color, backgroundColor: color };
+            },
           },
         },
       },
