@@ -80,6 +80,20 @@ details. On an empty volume, the database bootstrap runs before Compose reports
 PostgreSQL healthy and starts the backend. Health requests verify connectivity
 with a real `SELECT 1` query.
 
+## Metrics
+
+`GET /metrics` returns Prometheus metrics in the text format (not in the OpenAPI
+schema, not under `/api/`, so nginx does not publish it). `app/metrics.py`:
+
+- `http_requests_total{method,path,status}` and
+  `http_request_duration_seconds{method,path}` are counted in each process;
+  `path` is the route template (`/api/devices/{device_id}`).
+- `noise_devices{state}`, `noise_level_db{device}`, `noise_readings_stored`,
+  `noise_open_events` and `noise_database_up` are read from the database on
+  every scrape. When the database is down only `noise_database_up 0` is shown.
+
+Tests: `tests/test_metrics.py`.
+
 ## Device API contract (B1.2)
 
 Locations, devices, key hashes and readings are stored in PostgreSQL through

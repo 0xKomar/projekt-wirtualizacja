@@ -1,0 +1,9 @@
+# Loads the dashboards from monitoring/grafana/dashboards when Grafana starts.
+apiVersion: 1
+providers:
+  - name: noise
+    folder: ""
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

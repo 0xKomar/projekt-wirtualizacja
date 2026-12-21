@@ -27,14 +27,18 @@ simulator -----------+
                +---------+         | PostgreSQL |
                      ^             +------------+
                      |  HTTP /api (JSON)
-               +----------+
-browser -----> | frontend |
-               | (nginx)  |
-               +----------+
+               +----------+         +------------+       +---------+
+browser -----> | frontend |         | prometheus | ----> | grafana | <----- browser
+               | (nginx)  |         +------------+       +---------+   (dashboard)
+               +----------+               |
+                                          '-- GET /metrics of every backend replica
 ```
 
 Each part runs in its own container, managed with Docker Compose.
 The frontend talks only to the backend, and the database is reachable only inside the Compose network.
+Three networks are defined in `docker-compose.yml`: `frontend` (nginx, backend, simulator),
+`backend` (backend and database) and `monitoring` (backend, Prometheus, Grafana),
+so only the backend can reach the database.
 
 ## API endpoints
 
@@ -80,6 +84,7 @@ hardware/    3D-printed cases for the sensor and the keychain display
 simulator/   virtual sensors for testing and demos
 demo/        curl walkthrough of the API and a load test
 db/          PostgreSQL schema and first-run seed
+monitoring/  Prometheus config and the Grafana data source and dashboard
 ```
 
 ## How to run
@@ -96,12 +101,14 @@ No `.env` is needed: every setting in `docker-compose.yml` has a default
 (the same values as in `.env.example`). There is no default database password: on the first start
 the `db-password` container makes a random one and keeps it in the `db_password` volume.
 
-Compose starts three containers: `db`, `backend` and `frontend`. The backend waits until the database is healthy.
+Compose starts `db`, `backend`, `frontend`, `prometheus` and `grafana` (plus the one-shot `db-password`).
+The backend waits until the database is healthy, the frontend and Prometheus until the backend is healthy.
 On the first start with an empty `postgres_data` volume, PostgreSQL applies the
 schema and seed scripts from `db/init/`. Existing volumes are not reset or
 migrated by these scripts.
 
 - Web page: http://localhost:8080
+- Grafana dashboard: http://localhost:3000 (see [Monitoring](#monitoring))
 - Backend health check: http://localhost:8000/api/health (published on localhost only)
 - The database has no port on the host, only the backend can reach it.
 
@@ -115,7 +122,7 @@ Six sensors around Poznań then send a reading every 10 seconds (`SIM_INTERVAL` 
 
 To change a setting, copy `.env.example` to `.env` and edit it; git ignores `.env`, so real passwords
 never reach the repository.
-If port 8080 is already in use, change `FRONTEND_PORT` in `.env`.
+If port 8080 or 3000 is already in use, change `FRONTEND_PORT` or `GRAFANA_PORT` in `.env`.
 If you change `BACKEND_PORT`, change the port in `BACKEND_URL` too.
 
 Stop everything with `docker compose down`. The database stays in the `postgres_data` volume.
@@ -139,8 +146,8 @@ docker compose up -d --build
 If the server already has a database from an earlier version, keep its `.env` with the same `POSTGRES_PASSWORD`.
 PostgreSQL sets the password only when it creates the database, so a new random one would not match.
 
-- Open only `FRONTEND_PORT` in the firewall. The backend listens on localhost only and the database has no port,
-  so everything from outside goes through nginx and `/api/`.
+- Open only `FRONTEND_PORT` (and `GRAFANA_PORT` for the dashboard) in the firewall. The backend listens on
+  localhost only and the database and Prometheus have no port, so the API from outside goes through nginx and `/api/`.
 - A device sends its readings to `http://<server>:<FRONTEND_PORT>/api/readings` with its `X-Device-Key`.
 - `db`, `backend` and `frontend` come back on their own after a crash or a server reboot.
 - Update to the latest version: `git pull`, then `docker compose up -d --build`.
@@ -161,6 +168,8 @@ The load test sends parallel requests and prints requests per second, latency an
 (nginx adds the `X-Backend` header). It ends with exit code 1 when any request did not get `200`.
 The nginx log shows the same for every request:
 `docker compose logs frontend` prints `backend=<replica address>` on each line.
+In Grafana, "Backend replicas up" shows 3 and "Requests per second by replica" shows the traffic split
+between them, because Prometheus finds every replica through Docker's DNS.
 
 Our run on the 2-CPU server: 1000 requests to `/api/devices`, 20 at a time, all `200`,
 split 351 / 329 / 320 between three replicas. Stopping one replica during a test gave no errors:
@@ -169,6 +178,24 @@ because the replicas, the database and the test share the same 2 CPUs; with more
 replicas add capacity.
 
 Back to one replica: run the normal `docker compose up -d` again.
+
+## Monitoring
+
+The bonus module Prometheus + Grafana starts with the normal `docker compose up`, nothing to set up by hand.
+
+- The backend serves Prometheus metrics at `GET /metrics` (inside the Compose network only):
+  `http_requests_total` and `http_request_duration_seconds` by method, route and status,
+  and from the database `noise_devices{state}` (online, offline), `noise_level_db{device}` (latest average),
+  `noise_readings_stored`, `noise_open_events` and `noise_database_up`.
+- Prometheus (`monitoring/prometheus.yml`) scrapes every backend replica every 10 seconds and keeps 7 days of data.
+- Grafana at http://localhost:3000 opens the "Noise monitor" dashboard without a login (read only).
+  Panels: sensors online, open events, readings per minute, backend replicas up, noise level per sensor
+  (with the 55 and 70 dB limits), requests per second by replica, response time (95th percentile)
+  and responses by status. The data source and the dashboard come from `monitoring/grafana/`.
+- To log in as admin (user `admin`): the password is `GRAFANA_ADMIN_PASSWORD` from `.env` (set before the first start),
+  or, without it, a random one made on the first start: `docker compose exec grafana cat /run/grafana_password/admin_password`.
+
+Quick check without Grafana: `docker compose exec grafana wget -qO- http://backend:8000/metrics`.
 
 ## API demo
 
@@ -188,11 +215,14 @@ and show up on the map.
 
 ## Change history
 
+This is the change requested by the client: who changed, added or deleted each record and when.
 Successful creates, updates and deletes of locations, devices and alert rules are
-saved with before/after values. Read it with `/api/locations/{id}/history`,
+saved with before/after values in the `change_history` table. Read it with `/api/locations/{id}/history`,
 `/api/devices/{id}/history` or `/api/alert-rules/{id}/history`; deleted records
 keep their history. `X-Changed-By` is an optional client declaration, not an
 authenticated identity.
+In the web page: Admin, "History" next to each location, sensor or rule; the "Your name" field
+is sent as `X-Changed-By`.
 
 ## Tests
 
