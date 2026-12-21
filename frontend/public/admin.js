@@ -332,18 +332,17 @@ function historyValue(field, value) {
   return String(value);
 }
 
-// "name: Rynek -> Stary Rynek" (with an arrow icon) for an update,
-// "name: Rynek" for an add or delete.
+// One line per field, like a diff: the old value struck out in red,
+// the new one in green (an add has only new values, a delete only old ones).
 function historyText(entry) {
   const lines = historyChanges(entry).map(({ field, old, new: value }) => {
     const label = escapeHtml(HISTORY_FIELDS[field] || field);
     const text = (x) => escapeHtml(historyValue(field, x));
-    if (entry.action === "update") {
-      return `${label}: ${text(old)} ${icon("arrow-right")} ${text(value)}`;
-    }
-    return `${label}: ${text(entry.action === "delete" ? old : value)}`;
+    const before = entry.action === "create" ? "" : `<del>${text(old)}</del>`;
+    const after = entry.action === "delete" ? "" : `<ins>${text(value)}</ins>`;
+    return `<div class="change"><span class="field">${label}</span>${before}${after}</div>`;
   });
-  return lines.join("<br>") || "no changes";
+  return lines.join("") || '<span class="muted">no changes</span>';
 }
 
 function historyAction(action) {
@@ -360,7 +359,7 @@ function historyTable(entries) {
   }
   return `
     <div class="table-wrap">
-      <table class="table table-sm">
+      <table class="table table-sm history-table">
         <thead><tr><th>When</th><th>Who</th><th>What</th><th>Changes</th></tr></thead>
         <tbody>${entries.map((entry) => `
           <tr>
@@ -392,16 +391,24 @@ function showHistory(kind, id) {
   historyOf = { kind, id, name: item.name };
   document.getElementById("admin-history-title").innerHTML = `${icon("history")}History of "${escapeHtml(item.name)}"`;
   document.getElementById("admin-history-list").innerHTML = `<p class="muted">Loading...</p>`;
-  const section = document.getElementById("admin-history");
-  section.hidden = false;
-  section.scrollIntoView({ behavior: "smooth", block: "start" });
+  const dialog = document.getElementById("admin-history");
+  if (!dialog.open) {
+    dialog.showModal();
+  }
   loadChangeHistory();
 }
 
 function closeHistory() {
-  historyOf = null;
-  document.getElementById("admin-history").hidden = true;
+  const dialog = document.getElementById("admin-history");
+  if (dialog.open) {
+    dialog.close(); // The "close" event below clears historyOf.
+  }
 }
+
+// Esc, a click outside and the close button all end here.
+document.getElementById("admin-history").addEventListener("close", () => {
+  historyOf = null;
+});
 
 function openAdmin() {
   const view = document.getElementById("admin-view");
