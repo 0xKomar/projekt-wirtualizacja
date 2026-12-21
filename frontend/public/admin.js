@@ -312,7 +312,7 @@ const HISTORY_FIELDS = {
 };
 const HISTORY_ACTIONS = {
   create: { label: "added", color: "success" },
-  update: { label: "changed", color: "info" },
+  update: { label: "changed", color: "warning" },
   delete: { label: "deleted", color: "error" },
 };
 
