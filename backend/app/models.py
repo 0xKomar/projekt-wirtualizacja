@@ -6,7 +6,9 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
+    JSON,
     String,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -146,3 +148,36 @@ class Event(Base):
     description: Mapped[str] = mapped_column(String(255), nullable=False)
     dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False, unique=True)
     acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class ChangeHistory(Base):
+    __tablename__ = "change_history"
+    __table_args__ = (
+        CheckConstraint(
+            "resource IN ('location', 'device', 'alert_rule')",
+            name="ck_change_history_resource",
+        ),
+        CheckConstraint(
+            "action IN ('create', 'update', 'delete')",
+            name="ck_change_history_action",
+        ),
+        Index(
+            "ix_change_history_resource_record_changed_at",
+            "resource",
+            "record_id",
+            "changed_at",
+            "id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    resource: Mapped[str] = mapped_column(String(32), nullable=False)
+    record_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    changed_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    changes: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)

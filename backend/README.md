@@ -120,6 +120,25 @@ fields as device creation. It does not rotate the key, and the key is not return
 again. `DELETE /api/devices/{id}` returns 204 only when unused; otherwise it
 returns 409 to preserve measurement history.
 
+### Change history
+
+Every successful `POST`, `PUT` and `DELETE` for locations, devices and alert
+rules writes a history row in the same transaction. Each item contains `resource`,
+`record_id`, `action`, `changed_by`, `changed_at` (UTC), and `changes`. The
+`changes` object contains `new` for creation, both `old` and `new` for updates,
+and `old` for deletion. Entries are returned newest first, with the history row
+ID as a tie-breaker. History does not have a foreign key to the resource, so it
+remains readable after the resource is deleted; an ID with no history returns an
+empty list.
+
+- `GET /api/locations/{id}/history`
+- `GET /api/devices/{id}/history`
+- `GET /api/alert-rules/{id}/history`
+
+Mutation requests may include `X-Changed-By`; when missing or blank, the actor is
+`unknown`. This header is a client-provided label, not authentication or proof of
+who made the change. Device keys and key hashes are never copied into history.
+
 ### Readings
 
 `POST /api/readings` requires the `X-Device-Key` header and accepts:
