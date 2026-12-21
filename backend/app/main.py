@@ -38,6 +38,7 @@ from app.database import (
     create_database_engine,
     create_schema,
 )
+from app.metrics import setup_metrics
 from app.models import AlertRule, ChangeHistory, Device, Event, Location, Reading
 
 logger = logging.getLogger(__name__)
@@ -337,6 +338,7 @@ def create_app(
     application.state.event_scan_interval_seconds = (
         api_settings.event_scan_interval_seconds
     )
+    setup_metrics(application)
 
     @application.exception_handler(RequestValidationError)
     async def request_validation_error(
