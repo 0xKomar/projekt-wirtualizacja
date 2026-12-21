@@ -109,10 +109,15 @@ function historyChanges(entry) {
     .map((field) => ({ field, old: oldValues[field], new: newValues[field] }));
 }
 
+// Lucide icon from icons.svg, e.g. icon("arrow-left").
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true"><use href="icons.svg#${name}"></use></svg>`;
+}
+
 // Node (tests) loads this file as a module, the browser as a plain script.
 if (typeof module === "object") {
   module.exports = {
     escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition,
-    headerName, historyChanges,
+    headerName, historyChanges, icon,
   };
 }

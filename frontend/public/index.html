@@ -5,38 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Noise monitor</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <!-- Leaflet from unpkg; integrity makes the browser reject a changed file. -->
+  <!-- Leaflet and daisyUI from CDNs; integrity makes the browser reject a changed file. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/daisyui@5.8.3/daisyui.css"
+    integrity="sha384-eKV1g4TuJg6HKh6NpeD4nBYsDSSw7LCI34rU2Cw/GuaGpvg9T3yOBNIWqlTjGdKM" crossorigin="">
   <link rel="stylesheet" href="style.css">
   <script src="theme.js"></script>
 </head>
 <body>
   <div id="map"></div>
 
-  <header class="card">
-    <div>
-      <h1>Noise monitor</h1>
-      <p class="muted">Poznań, <span id="online">0/0</span> sensors online</p>
+  <header class="panel">
+    <div class="brand">
+      <span class="logo"><svg class="icon"><use href="icons.svg#audio-lines"></use></svg></span>
+      <div>
+        <h1>Noise monitor</h1>
+        <p class="muted">Poznań, <span id="online">0/0</span> sensors online</p>
+      </div>
     </div>
-    <nav class="nav">
-      <a href="#/">Map</a>
-      <a href="#/events">Events</a>
-      <a href="#/admin">Admin</a>
+    <nav class="nav tabs tabs-box tabs-sm" role="tablist">
+      <a class="tab" role="tab" href="#/"><svg class="icon"><use href="icons.svg#map"></use></svg>Map</a>
+      <a class="tab" role="tab" href="#/events"><svg class="icon"><use href="icons.svg#bell"></use></svg>Events</a>
+      <a class="tab" role="tab" href="#/admin"><svg class="icon"><use href="icons.svg#settings"></use></svg>Admin</a>
     </nav>
-    <span id="status" class="status">Checking...</span>
-    <button id="theme" class="theme" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme"></button>
+    <span id="status" class="badge badge-soft">Checking...</span>
+    <button id="theme" class="btn btn-ghost btn-sm btn-circle" type="button" onclick="toggleTheme()"
+      aria-label="Switch light or dark theme" title="Light or dark theme">
+      <svg class="icon theme-moon"><use href="icons.svg#moon"></use></svg>
+      <svg class="icon theme-sun"><use href="icons.svg#sun"></use></svg>
+    </button>
   </header>
 
-  <section class="card sensors">
-    <h2>Sensors</h2>
+  <section class="panel sensors">
+    <div class="panel-head">
+      <h2>Sensors</h2>
+      <span class="muted">loudest first</span>
+    </div>
     <div id="sensor-list"><p class="muted">No sensors yet</p></div>
   </section>
 
   <!-- Second view: one sensor, opened with #/sensors/{id} (router.js). -->
   <main id="details" class="details" hidden>
     <div class="page">
-      <a class="back" href="#/">&larr; Back to map</a>
+      <a class="btn btn-ghost btn-sm back" href="#/"><svg class="icon"><use href="icons.svg#arrow-left"></use></svg>Back to map</a>
       <div id="details-body"></div>
     </div>
   </main>
@@ -46,22 +58,22 @@
     <div class="page">
       <section>
         <div class="section-head">
-          <h3>Events</h3>
+          <h3><svg class="icon"><use href="icons.svg#bell"></use></svg>Events</h3>
           <span id="events-count" class="muted"></span>
         </div>
         <form id="events-filters" class="filters">
-          <label>Sensor <select name="device"><option value="">All sensors</option></select></label>
+          <label>Sensor <select name="device" class="select select-sm"><option value="">All sensors</option></select></label>
           <label>Type
-            <select name="type">
+            <select name="type" class="select select-sm">
               <option value="">All types</option>
               <option value="noise_threshold">Too loud</option>
               <option value="device_offline">Went offline</option>
               <option value="device_online">Back online</option>
             </select>
           </label>
-          <label>From <input name="from" type="datetime-local"></label>
-          <label>To <input name="to" type="datetime-local"></label>
-          <button type="reset">Clear</button>
+          <label>From <input name="from" type="datetime-local" class="input input-sm"></label>
+          <label>To <input name="to" type="datetime-local" class="input input-sm"></label>
+          <button type="reset" class="btn btn-sm btn-ghost"><svg class="icon"><use href="icons.svg#x"></use></svg>Clear</button>
         </form>
         <div id="events-list"></div>
       </section>
@@ -73,65 +85,70 @@
     <div class="page">
       <section>
         <div class="filters admin-user">
-          <label>Your name <input id="admin-user" maxlength="100" placeholder="e.g. Michal" autocomplete="name"></label>
+          <label class="input input-sm">
+            <svg class="icon"><use href="icons.svg#user"></use></svg>
+            <input id="admin-user" maxlength="100" placeholder="Your name, e.g. Michal" autocomplete="name"
+              aria-label="Your name">
+          </label>
         </div>
         <p class="muted">Saved with every change in its history ("History" next to each item).
           It is not checked: anyone can type any name.</p>
       </section>
       <section>
-        <h3>Locations</h3>
+        <h3><svg class="icon"><use href="icons.svg#map-pin"></use></svg>Locations</h3>
         <div id="admin-locations"></div>
         <form id="location-form" class="filters admin-form">
-          <label>Name <input name="name" required maxlength="100"></label>
-          <label>Latitude <input name="lat" type="number" step="any" min="-90" max="90" required placeholder="52.4064"></label>
-          <label>Longitude <input name="lon" type="number" step="any" min="-180" max="180" required placeholder="16.9252"></label>
-          <button type="submit">Add</button>
-          <button type="reset" hidden>Cancel</button>
+          <label>Name <input name="name" class="input input-sm" required maxlength="100"></label>
+          <label>Latitude <input name="lat" class="input input-sm" type="number" step="any" min="-90" max="90" required placeholder="52.4064"></label>
+          <label>Longitude <input name="lon" class="input input-sm" type="number" step="any" min="-180" max="180" required placeholder="16.9252"></label>
+          <button type="submit" class="btn btn-sm btn-primary">Add</button>
+          <button type="reset" class="btn btn-sm btn-ghost" hidden>Cancel</button>
         </form>
         <p class="form-message" hidden></p>
       </section>
       <section>
-        <h3>Sensors</h3>
+        <h3><svg class="icon"><use href="icons.svg#audio-lines"></use></svg>Sensors</h3>
         <div id="admin-devices"></div>
         <form id="device-form" class="filters admin-form">
-          <label>Name <input name="name" required maxlength="100"></label>
-          <label>Location <select name="location_id" required></select></label>
-          <button type="submit">Add</button>
-          <button type="reset" hidden>Cancel</button>
+          <label>Name <input name="name" class="input input-sm" required maxlength="100"></label>
+          <label>Location <select name="location_id" class="select select-sm" required></select></label>
+          <button type="submit" class="btn btn-sm btn-primary">Add</button>
+          <button type="reset" class="btn btn-sm btn-ghost" hidden>Cancel</button>
         </form>
         <p class="form-message" hidden></p>
-        <div id="device-key" class="device-key" hidden></div>
+        <div id="device-key" class="device-key alert alert-warning alert-soft" hidden></div>
       </section>
       <section>
-        <h3>Alert rules</h3>
+        <h3><svg class="icon"><use href="icons.svg#triangle-alert"></use></svg>Alert rules</h3>
         <p class="muted">An event is saved when a sensor's average stays at or above the threshold for the given time.</p>
         <div id="admin-rules"></div>
         <form id="rule-form" class="filters admin-form">
-          <label>Name <input name="name" required maxlength="100"></label>
-          <label>Sensor <select name="device_id"><option value="">All sensors</option></select></label>
-          <label>Threshold (dB) <input name="threshold_db" type="number" step="any" min="0" max="150" required placeholder="70"></label>
-          <label>For (seconds) <input name="min_duration_seconds" type="number" min="1" max="86400" required placeholder="10"></label>
-          <label class="check"><input name="enabled" type="checkbox" checked> On</label>
-          <button type="submit">Add</button>
-          <button type="reset" hidden>Cancel</button>
+          <label>Name <input name="name" class="input input-sm" required maxlength="100"></label>
+          <label>Sensor <select name="device_id" class="select select-sm"><option value="">All sensors</option></select></label>
+          <label>Threshold (dB) <input name="threshold_db" class="input input-sm" type="number" step="any" min="0" max="150" required placeholder="70"></label>
+          <label>For (seconds) <input name="min_duration_seconds" class="input input-sm" type="number" min="1" max="86400" required placeholder="10"></label>
+          <label class="check"><input name="enabled" type="checkbox" class="toggle toggle-sm toggle-success" checked> On</label>
+          <button type="submit" class="btn btn-sm btn-primary">Add</button>
+          <button type="reset" class="btn btn-sm btn-ghost" hidden>Cancel</button>
         </form>
         <p class="form-message" hidden></p>
       </section>
       <section id="admin-history" hidden>
-        <h3 id="admin-history-title">History</h3>
-        <div id="admin-history-list"></div>
-        <div class="filters admin-form">
-          <button type="button" data-action="close-history">Close</button>
+        <div class="section-head">
+          <h3 id="admin-history-title">History</h3>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="close-history">
+            <svg class="icon"><use href="icons.svg#x"></use></svg>Close</button>
         </div>
+        <div id="admin-history-list"></div>
       </section>
     </div>
   </main>
 
-  <div class="card legend">
-    <span class="badge quiet">&lt; 55 dB</span>
-    <span class="badge medium">55-70 dB</span>
-    <span class="badge loud">&gt; 70 dB</span>
-    <span class="badge offline">offline</span>
+  <div class="panel legend">
+    <span class="badge badge-soft level quiet">&lt; 55 dB</span>
+    <span class="badge badge-soft level medium">55-70 dB</span>
+    <span class="badge badge-soft level loud">&gt; 70 dB</span>
+    <span class="badge badge-soft level offline">offline</span>
     <span class="muted">uncalibrated values</span>
   </div>
 

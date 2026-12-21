@@ -44,16 +44,17 @@ async function sendJson(method, url, body, conflictHint) {
 function showMessage(form, text, ok = false) {
   const message = form.nextElementSibling;
   message.textContent = text;
-  message.className = `form-message ${ok ? "ok" : "error"}`;
+  message.className = `form-message alert alert-soft alert-${ok ? "success" : "error"}`;
   message.hidden = !text;
 }
 
 function rowButtons(kind, id) {
   return `
     <td class="actions">
-      <button type="button" data-action="history" data-kind="${kind}" data-id="${id}">History</button>
-      <button type="button" data-action="edit" data-kind="${kind}" data-id="${id}">Edit</button>
-      <button type="button" data-action="delete" data-kind="${kind}" data-id="${id}">Delete</button>
+      <button type="button" class="btn btn-ghost btn-xs" data-action="history" data-kind="${kind}" data-id="${id}">${icon("history")}History</button>
+      <button type="button" class="btn btn-ghost btn-xs" data-action="edit" data-kind="${kind}" data-id="${id}">${icon("pencil")}Edit</button>
+      <button type="button" class="btn btn-ghost btn-xs text-error" data-action="delete" data-kind="${kind}" data-id="${id}"
+        aria-label="Delete" title="Delete">${icon("trash-2")}</button>
     </td>`;
 }
 
@@ -63,7 +64,7 @@ function table(headers, rows, empty) {
   }
   return `
     <div class="table-wrap">
-      <table class="admin-table">
+      <table class="table table-sm">
         <thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}<th></th></tr></thead>
         <tbody>${rows.join("")}</tbody>
       </table>
@@ -93,7 +94,7 @@ function renderAdmin() {
       <tr>
         <td><a href="#/sensors/${device.id}">${escapeHtml(device.name)}</a></td>
         <td>${escapeHtml(device.location.name)}</td>
-        <td><span class="badge ${device.online ? "quiet" : "offline"}">${device.online ? "online" : "offline"}</span></td>
+        <td><span class="badge badge-soft badge-sm level ${device.online ? "quiet" : "offline"}">${device.online ? "online" : "offline"}</span></td>
         ${rowButtons("device", device.id)}
       </tr>`),
     "No sensors yet",
@@ -106,7 +107,7 @@ function renderAdmin() {
         <td>${escapeHtml(rule.name)}</td>
         <td>${rule.device_id ? escapeHtml(deviceName[rule.device_id] || `Sensor ${rule.device_id}`) : "All sensors"}</td>
         <td>${ruleCondition(rule)}</td>
-        <td><input type="checkbox" data-action="toggle" data-id="${rule.id}" ${rule.enabled ? "checked" : ""}
+        <td><input type="checkbox" class="toggle toggle-sm toggle-success" data-action="toggle" data-id="${rule.id}" ${rule.enabled ? "checked" : ""}
           aria-label="Rule ${escapeHtml(rule.name)} enabled"></td>
         ${rowButtons("rule", rule.id)}
       </tr>`),
@@ -229,11 +230,14 @@ async function toggleRule(input) {
 // The key of a new sensor, shown once with a copy button.
 function showKey(device) {
   document.getElementById("device-key").innerHTML = `
+    ${icon("key")}
+    <div>
     <p><strong>Key for "${escapeHtml(device.name)}"</strong>, shown only now. The sensor sends it in <code>X-Device-Key</code>.</p>
     <div class="key-row">
       <code id="device-key-value">${escapeHtml(device.key)}</code>
-      <button type="button" data-action="copy-key">Copy</button>
-      <button type="button" data-action="hide-key">Done</button>
+      <button type="button" class="btn btn-xs" data-action="copy-key">Copy</button>
+      <button type="button" class="btn btn-xs btn-ghost" data-action="hide-key">Done</button>
+    </div>
     </div>`;
   document.getElementById("device-key").hidden = false;
 }
@@ -306,7 +310,11 @@ const HISTORY_FIELDS = {
   min_duration_seconds: "for (s)",
   enabled: "on",
 };
-const HISTORY_ACTIONS = { create: "added", update: "changed", delete: "deleted" };
+const HISTORY_ACTIONS = {
+  create: { label: "added", color: "success" },
+  update: { label: "changed", color: "info" },
+  delete: { label: "deleted", color: "error" },
+};
 
 function historyValue(field, value) {
   if (value === null) {
@@ -324,16 +332,26 @@ function historyValue(field, value) {
   return String(value);
 }
 
-// "name: Rynek → Stary Rynek" for an update, "name: Rynek" for an add or delete.
+// "name: Rynek -> Stary Rynek" (with an arrow icon) for an update,
+// "name: Rynek" for an add or delete.
 function historyText(entry) {
   const lines = historyChanges(entry).map(({ field, old, new: value }) => {
-    const label = HISTORY_FIELDS[field] || field;
+    const label = escapeHtml(HISTORY_FIELDS[field] || field);
+    const text = (x) => escapeHtml(historyValue(field, x));
     if (entry.action === "update") {
-      return `${label}: ${historyValue(field, old)} → ${historyValue(field, value)}`;
+      return `${label}: ${text(old)} ${icon("arrow-right")} ${text(value)}`;
     }
-    return `${label}: ${historyValue(field, entry.action === "delete" ? old : value)}`;
+    return `${label}: ${text(entry.action === "delete" ? old : value)}`;
   });
-  return lines.map(escapeHtml).join("<br>") || "no changes";
+  return lines.join("<br>") || "no changes";
+}
+
+function historyAction(action) {
+  const known = HISTORY_ACTIONS[action];
+  if (!known) {
+    return escapeHtml(action);
+  }
+  return `<span class="badge badge-soft badge-sm badge-${known.color}">${known.label}</span>`;
 }
 
 function historyTable(entries) {
@@ -342,13 +360,13 @@ function historyTable(entries) {
   }
   return `
     <div class="table-wrap">
-      <table class="admin-table">
+      <table class="table table-sm">
         <thead><tr><th>When</th><th>Who</th><th>What</th><th>Changes</th></tr></thead>
         <tbody>${entries.map((entry) => `
           <tr>
             <td>${shortDate(entry.changed_at)}</td>
             <td>${escapeHtml(entry.changed_by)}</td>
-            <td>${HISTORY_ACTIONS[entry.action] || escapeHtml(entry.action)}</td>
+            <td>${historyAction(entry.action)}</td>
             <td class="history-changes">${historyText(entry)}</td>
           </tr>`).join("")}
         </tbody>
@@ -372,7 +390,7 @@ async function loadChangeHistory() {
 function showHistory(kind, id) {
   const item = ADMIN_FORMS[kind].list().find((x) => x.id === id);
   historyOf = { kind, id, name: item.name };
-  document.getElementById("admin-history-title").textContent = `History of "${item.name}"`;
+  document.getElementById("admin-history-title").innerHTML = `${icon("history")}History of "${escapeHtml(item.name)}"`;
   document.getElementById("admin-history-list").innerHTML = `<p class="muted">Loading...</p>`;
   const section = document.getElementById("admin-history");
   section.hidden = false;

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition,
-  headerName, historyChanges,
+  headerName, historyChanges, icon,
 } = require("../public/logic.js");
 
 const reading = (time, avg, min = avg - 2, max = avg + 2) =>
@@ -108,4 +108,8 @@ test("historyChanges shows the values of a create and a delete", () => {
   ]);
   const deleted = historyChanges({ action: "delete", changes: { old: { name: "A" } } });
   assert.deepEqual(deleted, [{ field: "name", old: "A", new: undefined }]);
+});
+
+test("icon points to a symbol in icons.svg", () => {
+  assert.match(icon("map"), /<use href="icons.svg#map"><\/use>/);
 });

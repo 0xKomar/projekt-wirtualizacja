@@ -60,11 +60,11 @@ async function loadEvents() {
     list.innerHTML = eventsList(events, names, "No events match these filters");
     if (eventsPage > 0 || older) {
       list.insertAdjacentHTML("beforeend", `
-        <div class="pager">
-          <button type="button" data-page="-1"${eventsPage > 0 ? "" : " disabled"}>Newer</button>
-          <span>Page ${eventsPage + 1}</span>
-          <button type="button" data-page="1"${older ? "" : " disabled"}>Older</button>
-        </div>`);
+        <div class="pager"><div class="join">
+          <button type="button" class="btn btn-sm join-item" data-page="-1"${eventsPage > 0 ? "" : " disabled"}>Newer</button>
+          <span class="btn btn-sm join-item no-animation">Page ${eventsPage + 1}</span>
+          <button type="button" class="btn btn-sm join-item" data-page="1"${older ? "" : " disabled"}>Older</button>
+        </div></div>`);
     }
     const first = eventsPage * EVENTS_PAGE + 1;
     const unseen = events.filter((event) => !event.acknowledged).length;

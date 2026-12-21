@@ -25,13 +25,19 @@ function detailsHeader(device) {
   const reading = device.last_reading;
   const level = noiseLevel(device);
   const seen = device.last_seen_at ? `last seen ${timeAgo(device.last_seen_at)}` : "never seen";
+  const status = device.online
+    ? '<span class="badge badge-soft badge-success badge-sm"><span class="status status-success"></span>online</span>'
+    : '<span class="badge badge-soft badge-sm level offline">offline</span>';
   return `
     <div class="details-head">
       <div>
         <h2>${escapeHtml(device.name)}</h2>
-        <p class="muted">${escapeHtml(device.location.name)},
-          ${device.location.lat.toFixed(4)}, ${device.location.lon.toFixed(4)}</p>
-        <p class="muted">${device.online ? "Online" : "Offline"}, ${seen}</p>
+        <div class="meta">
+          ${status}
+          <span>${icon("map-pin")}${escapeHtml(device.location.name)},
+            ${device.location.lat.toFixed(4)}, ${device.location.lon.toFixed(4)}</span>
+          <span>${icon("clock")}${seen}</span>
+        </div>
       </div>
       <div class="now ${level}">
         <span class="value">${reading ? reading.db_avg.toFixed(1) : "-"} <small>dB</small></span>
@@ -64,13 +70,13 @@ function eventsList(events, names = null, empty = "No events yet") {
       const type = EVENT_TYPES[event.type] || { label: event.type, level: "offline" };
       const action = event.acknowledged
         ? '<span class="muted">Acknowledged</span>'
-        : `<button class="ack" data-id="${event.id}">Acknowledge</button>`;
+        : `<button class="ack btn btn-xs btn-outline" data-id="${event.id}">${icon("check")}Acknowledge</button>`;
       const sensor = names
         ? `<a href="#/sensors/${event.device_id}">${escapeHtml(names[event.device_id] || `Sensor ${event.device_id}`)}</a>, `
         : "";
       return `
         <li class="${event.acknowledged ? "done" : ""}">
-          <span class="badge ${type.level}">${escapeHtml(type.label)}</span>
+          <span class="badge badge-soft level ${type.level}">${escapeHtml(type.label)}</span>
           <div>
             <div>${escapeHtml(event.description || "")}</div>
             <small class="muted">${sensor}${shortDate(event.started_at)}</small>
@@ -110,13 +116,13 @@ function readingsTable(readings) {
     .map((reading) => `
       <tr>
         <td>${clockTime(reading.measured_at)}</td>
-        <td><span class="badge ${noiseLevel({ online: true, last_reading: reading })}">${reading.db_avg.toFixed(1)}</span></td>
+        <td><span class="badge badge-soft badge-sm level ${noiseLevel({ online: true, last_reading: reading })}">${reading.db_avg.toFixed(1)}</span></td>
         <td>${reading.db_min.toFixed(1)}</td>
         <td>${reading.db_max.toFixed(1)}</td>
       </tr>`)
     .join("");
   return `
-    <table class="readings">
+    <table class="table table-sm">
       <thead><tr><th>Time</th><th>Average</th><th>Min</th><th>Max</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -160,11 +166,11 @@ function openDetails(id) {
     <section id="details-info"><p class="muted">Loading...</p></section>
     ${historySection()}
     <section>
-      <h3>Events</h3>
+      <h3>${icon("bell")}Events</h3>
       <div id="details-events"></div>
     </section>
     <section>
-      <h3>Recent readings</h3>
+      <h3>${icon("activity")}Recent readings</h3>
       <div id="details-table"></div>
     </section>`;
   document.getElementById("details-events").addEventListener("click", (e) => {

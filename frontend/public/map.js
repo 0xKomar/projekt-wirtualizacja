@@ -29,7 +29,7 @@ function timeAgo(isoTime) {
 // Name, latest reading and when it was measured.
 function popupText(device) {
   const reading = device.last_reading;
-  const link = `<a class="more" href="#/sensors/${device.id}">Details</a>`;
+  const link = `<a class="btn btn-primary btn-sm" href="#/sensors/${device.id}">Details ${icon("arrow-right")}</a>`;
   let text = `<strong>${escapeHtml(device.name)}</strong>`;
   if (!reading) {
     return text + '<span class="muted">No readings yet</span>' + link;
@@ -38,7 +38,7 @@ function popupText(device) {
   text += `<span class="muted">min ${reading.db_min}, max ${reading.db_max}</span>`;
   text += `<span class="muted">${timeAgo(reading.measured_at)}</span>`;
   if (!device.online) {
-    text += '<span class="muted">Offline</span>';
+    text += '<span class="badge badge-soft badge-sm level offline">offline</span>';
   }
   return text + link;
 }
@@ -58,7 +58,9 @@ function showSensor(device) {
   let marker = markers[device.id];
   if (!marker) {
     marker = L.marker(position).addTo(map);
-    marker.bindTooltip(escapeHtml(device.name));
+    marker.bindTooltip(escapeHtml(device.name), { direction: "top", offset: [0, -18] });
+    // The popup already shows the name.
+    marker.on("popupopen", () => marker.closeTooltip());
     marker.bindPopup("", { className: "sensor-popup" });
     markers[device.id] = marker;
   }
@@ -68,7 +70,7 @@ function showSensor(device) {
 }
 
 // List of sensors, loudest first. A click moves the map to the sensor,
-// the arrow next to it opens the details view.
+// the chevron next to it opens the details view.
 function showList(devices) {
   const sorted = [...devices].sort((a, b) => (b.last_reading?.db_avg ?? -1) - (a.last_reading?.db_avg ?? -1));
   const list = document.getElementById("sensor-list");
@@ -80,9 +82,10 @@ function showList(devices) {
     row.innerHTML = `
       <button class="sensor" type="button">
         <span>${escapeHtml(device.name)}<small>${reading ? timeAgo(reading.measured_at) : "no data"}</small></span>
-        <span class="badge ${noiseLevel(device)}">${reading ? `${shortValue(device)} dB` : "-"}</span>
+        <span class="badge badge-soft level ${noiseLevel(device)}">${reading ? `${shortValue(device)} dB` : "-"}</span>
       </button>
-      <a class="open" href="#/sensors/${device.id}" aria-label="Details of ${escapeHtml(device.name)}">&rsaquo;</a>`;
+      <a class="btn btn-ghost btn-sm btn-square" href="#/sensors/${device.id}"
+        aria-label="Details of ${escapeHtml(device.name)}" title="Details">${icon("chevron-right")}</a>`;
     row.querySelector("button").onclick = () => {
       const marker = markers[device.id];
       map.flyTo(marker.getLatLng(), 15);
