@@ -84,7 +84,35 @@ function ruleCondition(rule) {
   return `${rule.threshold_db} dB for ${time}`;
 }
 
+// HTTP headers allow only Latin-1 letters, so the name for X-Changed-By loses
+// its accents ("Michał Jasiński" -> "Michal Jasinski"); other signs are dropped.
+function headerName(name) {
+  return String(name ?? "")
+    .replace(/ł/g, "l")
+    .replace(/Ł/g, "L")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7e]/g, "")
+    .trim()
+    .slice(0, 100);
+}
+
+// One history entry (GET .../{id}/history) -> the fields it touched as
+// { field, old, new }. An update lists only the fields that really changed,
+// a create has no old values and a delete no new ones.
+function historyChanges(entry) {
+  const oldValues = entry.changes.old || {};
+  const newValues = entry.changes.new || {};
+  const fields = [...new Set([...Object.keys(oldValues), ...Object.keys(newValues)])];
+  return fields
+    .filter((field) => entry.action !== "update" || oldValues[field] !== newValues[field])
+    .map((field) => ({ field, old: oldValues[field], new: newValues[field] }));
+}
+
 // Node (tests) loads this file as a module, the browser as a plain script.
 if (typeof module === "object") {
-  module.exports = { escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition };
+  module.exports = {
+    escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition,
+    headerName, historyChanges,
+  };
 }

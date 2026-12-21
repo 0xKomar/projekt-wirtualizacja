@@ -1,7 +1,10 @@
 // Run with: node --test (see frontend/README.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition } = require("../public/logic.js");
+const {
+  escapeHtml, noiseLevel, toBuckets, fromHourly, rangeStats, errorMessage, ruleCondition,
+  headerName, historyChanges,
+} = require("../public/logic.js");
 
 const reading = (time, avg, min = avg - 2, max = avg + 2) =>
   ({ measured_at: time, db_avg: avg, db_min: min, db_max: max });
@@ -79,4 +82,30 @@ test("ruleCondition shows whole minutes as minutes", () => {
   assert.equal(ruleCondition({ threshold_db: 70, min_duration_seconds: 10 }), "70 dB for 10 s");
   assert.equal(ruleCondition({ threshold_db: 65.5, min_duration_seconds: 120 }), "65.5 dB for 2 min");
   assert.equal(ruleCondition({ threshold_db: 60, min_duration_seconds: 90 }), "60 dB for 90 s");
+});
+
+test("headerName keeps a Polish name readable in Latin-1", () => {
+  assert.equal(headerName("Michał Jasiński"), "Michal Jasinski");
+  assert.equal(headerName("  ŁUKASZ Żółć  "), "LUKASZ Zolc");
+  assert.equal(headerName("Igor 🎧"), "Igor");
+  assert.equal(headerName(null), "");
+  assert.equal(headerName("x".repeat(150)).length, 100);
+});
+
+test("historyChanges lists only changed fields of an update", () => {
+  const entry = {
+    action: "update",
+    changes: { old: { name: "Rynek", lat: 52.4, lon: 16.9 }, new: { name: "Stary Rynek", lat: 52.4, lon: 16.9 } },
+  };
+  assert.deepEqual(historyChanges(entry), [{ field: "name", old: "Rynek", new: "Stary Rynek" }]);
+});
+
+test("historyChanges shows the values of a create and a delete", () => {
+  const created = historyChanges({ action: "create", changes: { new: { name: "A", enabled: true } } });
+  assert.deepEqual(created, [
+    { field: "name", old: undefined, new: "A" },
+    { field: "enabled", old: undefined, new: true },
+  ]);
+  const deleted = historyChanges({ action: "delete", changes: { old: { name: "A" } } });
+  assert.deepEqual(deleted, [{ field: "name", old: "A", new: undefined }]);
 });
