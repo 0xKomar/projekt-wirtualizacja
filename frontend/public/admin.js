@@ -138,7 +138,7 @@ async function loadAdmin() {
     admin = { locations: locations || [], devices: devices || [], rules: rules || [] };
     renderAdmin();
     if (historyOf) {
-      loadHistory(); // A change just made shows up in the open history.
+      loadChangeHistory(); // A change just made shows up in the open history.
     }
   } catch (error) {
     document.getElementById("admin-locations").innerHTML =
@@ -358,7 +358,7 @@ function historyTable(entries) {
 
 // History of one item, newest first (GET /api/.../{id}/history). It stays
 // readable after the item is deleted.
-async function loadHistory() {
+async function loadChangeHistory() {
   const { kind, id } = historyOf;
   const list = document.getElementById("admin-history-list");
   try {
@@ -377,7 +377,7 @@ function showHistory(kind, id) {
   const section = document.getElementById("admin-history");
   section.hidden = false;
   section.scrollIntoView({ behavior: "smooth", block: "start" });
-  loadHistory();
+  loadChangeHistory();
 }
 
 function closeHistory() {
