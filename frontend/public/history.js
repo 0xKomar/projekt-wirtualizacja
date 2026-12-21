@@ -33,8 +33,6 @@ async function fetchReadings(id, hours) {
   return all;
 }
 
-// A color from style.css ("#6b7280") as rgba with the given opacity,
-// because the canvas does not understand CSS variables.
 async function fetchPoints(id, hours) {
   if (RANGES[hours].hourly) {
     return fromHourly((await getJson(`/api/devices/${id}/readings/hourly?hours=${hours}`)) || []);
@@ -55,11 +53,67 @@ function tickLabel(value) {
   return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+// A CSS variable from style.css as an rgba() color with the given opacity.
+// The canvas does not understand CSS variables, so the browser paints one
+// pixel in that color and we read it back.
 function cssColor(name, alpha = 1) {
-  const hex = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  context.fillStyle = value || "#888";
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
+
+// Vertical gradient in the noise level colors: green below 55 dB, yellow
+// up to 70 dB, red above, placed by the chart's own dB axis.
+function levelGradient(chart, alpha) {
+  const { ctx, chartArea, scales } = chart;
+  if (!chartArea) {
+    return cssColor("--quiet", alpha); // First draw, the axes are not ready yet.
+  }
+  const gradient = ctx.createLinearGradient(0, chartArea.bottom, 0, chartArea.top);
+  const at = (db) => {
+    const share = (chartArea.bottom - scales.y.getPixelForValue(db)) / (chartArea.bottom - chartArea.top);
+    return Math.min(1, Math.max(0, share));
+  };
+  const quiet = cssColor("--quiet", alpha);
+  const medium = cssColor("--medium", alpha);
+  const loud = cssColor("--loud", alpha);
+  gradient.addColorStop(0, quiet);
+  gradient.addColorStop(at(55), quiet);
+  gradient.addColorStop(at(55), medium);
+  gradient.addColorStop(at(70), medium);
+  gradient.addColorStop(at(70), loud);
+  gradient.addColorStop(1, loud);
+  return gradient;
+}
+
+// Dashed lines at the 55 and 70 dB limits.
+const limitLines = {
+  id: "limitLines",
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea, scales } = chart;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.font = "11px system-ui, sans-serif";
+    for (const [db, name] of [[55, "--medium"], [70, "--loud"]]) {
+      const y = scales.y.getPixelForValue(db);
+      if (y < chartArea.top || y > chartArea.bottom) {
+        continue;
+      }
+      ctx.strokeStyle = cssColor(name, 0.7);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+      ctx.stroke();
+      ctx.fillStyle = cssColor(name);
+      ctx.fillText(`${db} dB`, chartArea.left + 4, y - 4);
+    }
+    ctx.restore();
+  },
+};
 
 function drawChart() {
   const canvas = document.getElementById("history-chart");
@@ -69,34 +123,37 @@ function drawChart() {
   if (historyChart) {
     historyChart.destroy();
   }
-  const text = cssColor("--text");
   const muted = cssColor("--muted");
-  const grid = cssColor("--text", 0.08);
+  const grid = cssColor("--line");
   const line = (key) => historyPoints.map((p) => ({ x: p.time, y: p[key] }));
   historyChart = new Chart(canvas, {
     type: "line",
     data: {
       datasets: [
-        // Gray band from min to max, the average as a line on top.
-        { label: "Max", data: line("max"), borderWidth: 0, pointRadius: 0 },
+        // Band from min to max and the average on top, both in the level colors.
+        { label: "Max", data: line("max"), borderWidth: 0, pointRadius: 0, pointHoverRadius: 0 },
         {
           label: "Min",
           data: line("min"),
           borderWidth: 0,
           pointRadius: 0,
+          pointHoverRadius: 0,
           fill: "-1",
-          backgroundColor: cssColor("--muted", 0.22),
+          backgroundColor: (context) => levelGradient(context.chart, 0.18),
         },
         {
           label: "Average",
           data: line("avg"),
-          borderColor: text,
-          borderWidth: 2,
+          borderColor: (context) => levelGradient(context.chart, 1),
+          pointBackgroundColor: (context) => levelGradient(context.chart, 1),
+          borderWidth: 2.5,
           pointRadius: 0,
-          tension: 0.25,
+          pointHoverRadius: 4,
+          tension: 0.3,
         },
       ],
     },
+    plugins: [limitLines],
     options: {
       animation: false,
       maintainAspectRatio: false,
@@ -116,6 +173,7 @@ function drawChart() {
           min: Date.now() - historyHours * 3600 * 1000,
           max: Date.now(),
           grid: { color: grid },
+          border: { display: false },
           // Labels on round local times (14:00, 14:10..., midnight for days),
           // not wherever the range starts.
           afterBuildTicks: (axis) => {
@@ -134,11 +192,18 @@ function drawChart() {
         y: {
           title: { display: true, text: "dB", color: muted },
           grid: { color: grid },
+          border: { display: false },
           ticks: { color: muted },
         },
       },
     },
   });
+}
+
+// One box: label, value and the level color for dB values.
+function statBox(label, db) {
+  const level = noiseLevel({ online: true, last_reading: { db_avg: db } });
+  return `<div class="${level}"><small>${label}</small><strong>${db.toFixed(1)} dB</strong></div>`;
 }
 
 function showStats() {
@@ -149,10 +214,10 @@ function showStats() {
   }
   const stats = rangeStats(historyPoints);
   box.innerHTML = `
-    <span><small>Average</small>${stats.avg.toFixed(1)} dB</span>
-    <span><small>Quietest</small>${stats.min.toFixed(1)} dB</span>
-    <span><small>Loudest</small>${stats.max.toFixed(1)} dB</span>
-    <span><small>Readings</small>${stats.count}</span>`;
+    ${statBox("Average", stats.avg)}
+    ${statBox("Quietest", stats.min)}
+    ${statBox("Loudest", stats.max)}
+    <div><small>Readings</small><strong>${stats.count}</strong></div>`;
 }
 
 async function loadHistory() {
@@ -174,7 +239,7 @@ async function loadHistory() {
 function setRange(hours) {
   historyHours = hours;
   for (const button of document.querySelectorAll(".ranges button")) {
-    button.classList.toggle("active", Number(button.dataset.hours) === hours);
+    button.classList.toggle("tab-active", Number(button.dataset.hours) === hours);
   }
   loadHistory();
 }
@@ -182,16 +247,22 @@ function setRange(hours) {
 // Section with range buttons, stats and the chart.
 function historySection() {
   const buttons = Object.keys(RANGES)
-    .map((hours) => `<button type="button" data-hours="${hours}" onclick="setRange(${hours})">${rangeLabel(hours)}</button>`)
+    .map((hours) => `<button type="button" class="tab" data-hours="${hours}" onclick="setRange(${hours})">${rangeLabel(hours)}</button>`)
     .join("");
   return `
     <section>
       <div class="section-head">
-        <h3>Noise over time</h3>
-        <div class="ranges">${buttons}</div>
+        <h3>${icon("audio-lines")}Noise over time</h3>
+        <div class="ranges tabs tabs-box tabs-sm" role="tablist">${buttons}</div>
       </div>
-      <div id="history-stats" class="stats"></div>
+      <div id="history-stats" class="range-stats"></div>
       <div class="chart"><canvas id="history-chart"></canvas></div>
+      <div class="chart-legend">
+        <span class="quiet">below 55 dB</span>
+        <span class="medium">55-70 dB</span>
+        <span class="loud">above 70 dB</span>
+        <span class="note">line: average, band: min to max</span>
+      </div>
     </section>`;
 }
 

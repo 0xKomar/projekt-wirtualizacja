@@ -12,7 +12,7 @@ function route() {
   document.body.classList.toggle("view-open", Boolean(sensor || events || admin));
   const active = events || admin ? location.hash : "#/";
   for (const link of document.querySelectorAll(".nav a")) {
-    link.classList.toggle("active", link.getAttribute("href") === active);
+    link.classList.toggle("tab-active", link.getAttribute("href") === active);
   }
   if (sensor) {
     openDetails(Number(sensor[1]));

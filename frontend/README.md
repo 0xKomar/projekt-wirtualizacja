@@ -16,6 +16,14 @@ The part of the address after `#` picks the view, without reloading the page (th
 | `#/events` | all events | `GET /api/events`, sensor names from `GET /api/devices` |
 | `#/admin` | locations, sensors, alert rules | `GET`, `POST`, `PUT`, `DELETE` on `/api/locations`, `/api/devices`, `/api/alert-rules` |
 
+## Look
+
+- Buttons, tabs, badges, inputs, tables and the light and dark themes come from daisyUI 5.8.3
+  (one CSS file from jsDelivr, pinned with an integrity hash, no build step). `style.css` sets our colors
+  (green, yellow and red for the noise levels) and the layout on top of it.
+- Icons are Lucide icons (ISC license) in `icons.svg`, used as `<svg class="icon"><use href="icons.svg#map"></use></svg>`
+  or `icon("map")` from `logic.js` in the scripts.
+
 ## Map
 
 - Leaflet 1.9.4 from unpkg (pinned with an integrity hash) with OpenStreetMap tiles, shown in gray so the sensors stand out.
@@ -24,7 +32,7 @@ The part of the address after `#` picks the view, without reloading the page (th
   gray when the device is offline or has no readings yet.
 - Hover shows the name, a click shows the latest reading (avg, min, max) and how long ago it was measured.
 - The sensor list (loudest first) scrolls when there are many sensors; a click moves the map to that sensor.
-  The arrow next to a sensor and the "Details" link in the popup open its details view.
+  The chevron next to a sensor and the "Details" button in the popup open its details view.
 - Light and dark theme: the button in the header switches it, the choice is kept in the browser.
   Without a saved choice the page follows the system setting.
 
@@ -32,7 +40,8 @@ The part of the address after `#` picks the view, without reloading the page (th
 
 - Latest reading (avg, min, max), location, and whether the sensor is online. Refreshed every 10 seconds.
 - Noise over time for the last 1 h, 6 h, 24 h or 7 days (Chart.js 4.4.1 from unpkg, pinned with an integrity hash):
-  the average line with a min-max band, plus the average, quietest and loudest value of the range.
+  the average line with a min-max band, both colored by level (green below 55 dB, yellow up to 70 dB, red above)
+  with dashed lines at 55 and 70 dB, plus the average, quietest and loudest value of the range.
   1 h and 6 h group the raw readings into 1 or 5 minute buckets in the browser; 24 h and 7 days use the
   hourly buckets from `GET /api/devices/{id}/readings/hourly`, so they need one small request.
   The chart is refreshed every minute.
@@ -92,9 +101,11 @@ Or with Node 22 installed: `cd frontend && node --test`.
   - `events.js` - the events view with its filters.
   - `admin.js` - the admin view: forms and tables for locations, sensors and rules.
   - `router.js` - switches the view when the address after `#` changes.
-  - `style.css` - layout and colors for both themes.
+  - `style.css` - our colors and the layout on top of daisyUI.
+  - `icons.svg` - the Lucide icons used on the page.
   - `favicon.svg` - tab icon, three bars in the noise level colors.
 - `tests/logic.test.js` - tests for `logic.js` (`node --test`).
+- `tests/scripts.test.js` - checks that no two scripts define the same top-level name (they share one scope).
 - `Dockerfile` - the `test` stage runs the tests, the last stage is the nginx image Compose uses.
 - `nginx/default.conf.template` - serves the page and forwards `/api/` to the backend.
   The official nginx image fills in `${BACKEND_URL}` when the container starts.
@@ -106,7 +117,7 @@ Or with Node 22 installed: `cd frontend && node --test`.
 | `BACKEND_URL` | `http://backend:8000` | where nginx sends `/api/` requests |
 
 All data goes through this container. The browser never calls the backend or the database directly.
-Only Leaflet, Chart.js and the map tiles come from the internet (unpkg, OpenStreetMap).
+Only Leaflet, Chart.js, daisyUI and the map tiles come from the internet (unpkg, jsDelivr, OpenStreetMap).
 
 ## Run
 
