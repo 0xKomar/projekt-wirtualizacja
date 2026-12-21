@@ -67,9 +67,9 @@ The part of the address after `#` picks the view, without reloading the page (th
 - An alert rule is for all sensors or one, and can be turned off with the checkbox.
 - "Delete" asks first. When the backend refuses (409: a location with sensors, a sensor with readings,
   a rule with events), the message says why and what to do instead.
-- "History" shows every change of an item, newest first: when, who, what (added, changed, deleted)
+- "History" opens a window (modal) with every change of an item, newest first: when, who, what (added, changed, deleted)
   and the old and new values (`GET /api/{locations|devices|alert-rules}/{id}/history`).
-  The history of a deleted item stays readable while it is open.
+  The history of a deleted item stays readable while it is open. Esc or a click outside closes it.
 - "Your name" on top is sent with every change as `X-Changed-By` and saved in the history.
   It is remembered in the browser. Headers allow only Latin-1, so accents are dropped ("Michał" -> "Michal").
   The backend does not check it, so it is a label, not a login.

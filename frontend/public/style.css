@@ -63,6 +63,7 @@ p {
 
 /* Lucide icon from icons.svg, the size of the text around it. */
 .icon {
+  display: inline-block;
   width: 1.1em;
   height: 1.1em;
   flex: none;
@@ -614,8 +615,78 @@ h2 {
   max-width: 100%;
 }
 
+/* History modal: wide enough for the changes column. */
+.history-box {
+  width: min(52rem, calc(100vw - 32px));
+  max-width: none;
+  min-height: 16rem;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  /* Opens in place, without daisyUI's grow effect. */
+  scale: 1 !important;
+  translate: none !important;
+}
+
+/* Fixed columns, so the table does not change width with its content. */
+.history-table {
+  table-layout: fixed;
+}
+
+.history-table th:nth-child(1) {
+  width: 8.5rem;
+}
+
+.history-table th:nth-child(2) {
+  width: 9rem;
+}
+
+.history-table th:nth-child(3) {
+  width: 6.5rem;
+}
+
+.history-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* A change: field name, old value struck out, new value. */
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  padding: 2px 0;
+}
+
+.change .field {
+  min-width: 6.5rem;
+  color: var(--muted);
+}
+
+.change del,
+.change ins {
+  padding: 0 6px;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.change del {
+  background: color-mix(in srgb, var(--loud) 14%, transparent);
+  color: var(--loud);
+  text-decoration: line-through;
+}
+
+.change ins {
+  background: color-mix(in srgb, var(--quiet) 14%, transparent);
+  color: var(--quiet);
+}
+
+/* The box itself takes the focus when it opens, without a ring. */
+.history-box:focus {
+  outline: none;
+}
+
 .history-changes {
-  min-width: 14rem;
   white-space: normal;
 }
 

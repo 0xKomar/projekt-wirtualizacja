@@ -133,14 +133,18 @@
         </form>
         <p class="form-message" hidden></p>
       </section>
-      <section id="admin-history" hidden>
-        <div class="section-head">
-          <h3 id="admin-history-title">History</h3>
-          <button type="button" class="btn btn-sm btn-ghost" data-action="close-history">
-            <svg class="icon"><use href="icons.svg#x"></use></svg>Close</button>
+      <!-- Change history of one item as a daisyUI modal; Esc or a click outside closes it. -->
+      <dialog id="admin-history" class="modal">
+        <div class="modal-box history-box" tabindex="-1" autofocus>
+          <div class="section-head">
+            <h3 id="admin-history-title">History</h3>
+            <button type="button" class="btn btn-sm btn-ghost btn-square" data-action="close-history"
+              aria-label="Close" title="Close"><svg class="icon"><use href="icons.svg#x"></use></svg></button>
+          </div>
+          <div id="admin-history-list"></div>
         </div>
-        <div id="admin-history-list"></div>
-      </section>
+        <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+      </dialog>
     </div>
   </main>
 
