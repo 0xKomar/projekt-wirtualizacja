@@ -25,7 +25,10 @@ simulator -----------+
                +---------+   SQL   +------------+
                | backend | ------> |     db     |
                +---------+         | PostgreSQL |
-                     ^             +------------+
+                 ^    |            +------------+
+                 |    |  cache     +-------+
+                 |    '----------> | redis |
+                 |                 +-------+
                      |  HTTP /api (JSON)
                +----------+         +------------+       +---------+
 browser -----> | frontend |         | prometheus | ----> | grafana | <----- browser
@@ -37,8 +40,8 @@ browser -----> | frontend |         | prometheus | ----> | grafana | <----- brow
 Each part runs in its own container, managed with Docker Compose.
 The frontend talks only to the backend, and the database is reachable only inside the Compose network.
 Three networks are defined in `docker-compose.yml`: `frontend` (nginx, backend, simulator),
-`backend` (backend and database) and `monitoring` (backend, Prometheus, Grafana),
-so only the backend can reach the database.
+`backend` (backend, database and Redis) and `monitoring` (backend, Prometheus, Grafana),
+so only the backend can reach the database and Redis.
 
 ## API endpoints
 
@@ -101,8 +104,8 @@ No `.env` is needed: every setting in `docker-compose.yml` has a default
 (the same values as in `.env.example`). There is no default database password: on the first start
 the `db-password` container makes a random one and keeps it in the `db_password` volume.
 
-Compose starts `db`, `backend`, `frontend`, `prometheus` and `grafana` (plus the one-shot `db-password`).
-The backend waits until the database is healthy, the frontend and Prometheus until the backend is healthy.
+Compose starts `db`, `redis`, `backend`, `frontend`, `prometheus` and `grafana` (plus the one-shot `db-password`).
+The backend waits until the database and Redis are healthy, the frontend and Prometheus until the backend is healthy.
 On the first start with an empty `postgres_data` volume, PostgreSQL applies the
 schema and seed scripts from `db/init/`. Existing volumes are not reset or
 migrated by these scripts.
@@ -179,6 +182,24 @@ replicas add capacity.
 
 Back to one replica: run the normal `docker compose up -d` again.
 
+## Cache (Redis)
+
+The bonus module "cache": the backend keeps the answers of the two GET requests the page asks most often in Redis
+(`backend/app/cache.py`).
+
+| Request | Kept for | Why |
+| --- | --- | --- |
+| `GET /api/devices` | 5 s | every open page asks every 10 s; one database query per sensor |
+| `GET /api/devices/{id}/readings/hourly` | 60 s | groups up to 7 days of readings; the chart refreshes once a minute |
+
+- The answer shows `X-Cache: MISS` (from the database, now saved) or `HIT` (from Redis):
+  `curl -si http://localhost:8080/api/devices | grep -i x-cache` twice in a row.
+- A cached list can be up to 5 s old (an hourly chart up to 60 s). Any successful change to locations or devices
+  (POST, PUT, DELETE) clears the cache at once, so the admin view never shows old names.
+- If Redis stops, the API keeps working from the database (`X-Cache: BYPASS`) and the error is counted.
+- Redis keeps nothing on disk and has a 64 MB limit (oldest keys go first); it has no published port.
+- `/metrics` has `noise_cache_requests_total{result="hit|miss|error"}`; Grafana shows them in "Cache hits and misses".
+
 ## Monitoring
 
 The bonus module Prometheus + Grafana starts with the normal `docker compose up`, nothing to set up by hand.
@@ -190,8 +211,8 @@ The bonus module Prometheus + Grafana starts with the normal `docker compose up`
 - Prometheus (`monitoring/prometheus.yml`) scrapes every backend replica every 10 seconds and keeps 7 days of data.
 - Grafana at http://localhost:3000 opens the "Noise monitor" dashboard without a login (read only).
   Panels: sensors online, open events, readings per minute, backend replicas up, noise level per sensor
-  (with the 55 and 70 dB limits), requests per second by replica, response time (95th percentile)
-  and responses by status. The data source and the dashboard come from `monitoring/grafana/`.
+  (with the 55 and 70 dB limits), requests per second by replica, response time (95th percentile),
+  responses by status and cache hits and misses. The data source and the dashboard come from `monitoring/grafana/`.
 - To log in as admin (user `admin`): the password is `GRAFANA_ADMIN_PASSWORD` from `.env` (set before the first start),
   or, without it, a random one made on the first start: `docker compose exec grafana cat /run/grafana_password/admin_password`.
 

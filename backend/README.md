@@ -94,6 +94,16 @@ schema, not under `/api/`, so nginx does not publish it). `app/metrics.py`:
 
 Tests: `tests/test_metrics.py`.
 
+## Cache
+
+With `REDIS_URL` set (Compose: `redis://redis:6379/0`) `app/cache.py` keeps the
+answers of `GET /api/devices` (5 s) and `GET /api/devices/{id}/readings/hourly`
+(60 s) in Redis and adds `X-Cache: HIT`, `MISS` or `BYPASS` (Redis down).
+Only `200` answers are cached. A successful POST, PUT or DELETE under
+`/api/locations` or `/api/devices` clears every cached answer. Without
+`REDIS_URL` there is no cache. Tests: `tests/test_cache.py` (with an in-memory
+stand-in for Redis).
+
 ## Device API contract (B1.2)
 
 Locations, devices, key hashes and readings are stored in PostgreSQL through
