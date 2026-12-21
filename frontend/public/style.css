@@ -653,6 +653,16 @@ h2 {
 .form-message.error {
   color: var(--loud);
 }
+.admin-user {
+  margin-bottom: 4px;
+}
+.admin-user input {
+  min-width: 16rem;
+}
+.admin-table td.history-changes {
+  min-width: 14rem;
+  white-space: normal;
+}
 .device-key {
   margin-top: 12px;
   padding: 12px;

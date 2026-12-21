@@ -1,13 +1,35 @@
 // Admin view (#/admin): add, change and delete locations, sensors and alert
 // rules. A new sensor's key is shown once, the backend keeps only its hash.
+// Every change is saved in its history with the name from "Your name".
 let admin = { locations: [], devices: [], rules: [] };
+// The item whose history is open: { kind, id, name }, or null.
+let historyOf = null;
+
+// "Your name" is remembered in this browser. Storage can be blocked
+// (private window), then the field just starts empty.
+const userInput = document.getElementById("admin-user");
+try {
+  userInput.value = localStorage.getItem("admin-user") || "";
+} catch {}
+userInput.addEventListener("input", () => {
+  try {
+    localStorage.setItem("admin-user", userInput.value);
+  } catch {}
+});
+
+// X-Changed-By tells the backend who made the change. It is only a label,
+// the backend does not check it.
+function changedByHeader() {
+  const name = headerName(userInput.value);
+  return name ? { "X-Changed-By": name } : {};
+}
 
 // Sends JSON to the backend. A failed call throws an Error with a readable
 // message (errorMessage in logic.js), so the form can show it.
 async function sendJson(method, url, body, conflictHint) {
   const res = await fetch(url, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...changedByHeader() },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(5000),
   });
@@ -29,6 +51,7 @@ function showMessage(form, text, ok = false) {
 function rowButtons(kind, id) {
   return `
     <td class="actions">
+      <button type="button" data-action="history" data-kind="${kind}" data-id="${id}">History</button>
       <button type="button" data-action="edit" data-kind="${kind}" data-id="${id}">Edit</button>
       <button type="button" data-action="delete" data-kind="${kind}" data-id="${id}">Delete</button>
     </td>`;
@@ -114,6 +137,9 @@ async function loadAdmin() {
     ]);
     admin = { locations: locations || [], devices: devices || [], rules: rules || [] };
     renderAdmin();
+    if (historyOf) {
+      loadHistory(); // A change just made shows up in the open history.
+    }
   } catch (error) {
     document.getElementById("admin-locations").innerHTML =
       `<p class="muted">Could not load data (${escapeHtml(error.message)})</p>`;
@@ -253,7 +279,11 @@ for (const [kind, config] of Object.entries(ADMIN_FORMS)) {
 document.getElementById("admin-view").addEventListener("click", async (e) => {
   const target = e.target.closest("[data-action]");
   const action = target?.dataset.action;
-  if (action === "edit") {
+  if (action === "history") {
+    showHistory(target.dataset.kind, Number(target.dataset.id));
+  } else if (action === "close-history") {
+    closeHistory();
+  } else if (action === "edit") {
     startEdit(target.dataset.kind, Number(target.dataset.id));
   } else if (action === "delete") {
     deleteItem(target.dataset.kind, Number(target.dataset.id));
@@ -266,6 +296,95 @@ document.getElementById("admin-view").addEventListener("click", async (e) => {
   }
 });
 
+// Field names and values in the history as the forms call them.
+const HISTORY_FIELDS = {
+  lat: "latitude",
+  lon: "longitude",
+  location_id: "location",
+  device_id: "sensor",
+  threshold_db: "threshold (dB)",
+  min_duration_seconds: "for (s)",
+  enabled: "on",
+};
+const HISTORY_ACTIONS = { create: "added", update: "changed", delete: "deleted" };
+
+function historyValue(field, value) {
+  if (value === null) {
+    return field === "device_id" ? "all sensors" : "none";
+  }
+  if (field === "location_id") {
+    return admin.locations.find((l) => l.id === value)?.name ?? `location ${value}`;
+  }
+  if (field === "device_id") {
+    return admin.devices.find((d) => d.id === value)?.name ?? `sensor ${value}`;
+  }
+  if (typeof value === "boolean") {
+    return value ? "yes" : "no";
+  }
+  return String(value);
+}
+
+// "name: Rynek → Stary Rynek" for an update, "name: Rynek" for an add or delete.
+function historyText(entry) {
+  const lines = historyChanges(entry).map(({ field, old, new: value }) => {
+    const label = HISTORY_FIELDS[field] || field;
+    if (entry.action === "update") {
+      return `${label}: ${historyValue(field, old)} → ${historyValue(field, value)}`;
+    }
+    return `${label}: ${historyValue(field, entry.action === "delete" ? old : value)}`;
+  });
+  return lines.map(escapeHtml).join("<br>") || "no changes";
+}
+
+function historyTable(entries) {
+  if (entries.length === 0) {
+    return `<p class="muted">No changes saved yet</p>`;
+  }
+  return `
+    <div class="table-wrap">
+      <table class="admin-table">
+        <thead><tr><th>When</th><th>Who</th><th>What</th><th>Changes</th></tr></thead>
+        <tbody>${entries.map((entry) => `
+          <tr>
+            <td>${shortDate(entry.changed_at)}</td>
+            <td>${escapeHtml(entry.changed_by)}</td>
+            <td>${HISTORY_ACTIONS[entry.action] || escapeHtml(entry.action)}</td>
+            <td class="history-changes">${historyText(entry)}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// History of one item, newest first (GET /api/.../{id}/history). It stays
+// readable after the item is deleted.
+async function loadHistory() {
+  const { kind, id } = historyOf;
+  const list = document.getElementById("admin-history-list");
+  try {
+    const entries = await getJson(`${ADMIN_FORMS[kind].url}/${id}/history`);
+    list.innerHTML = historyTable(entries || []);
+  } catch (error) {
+    list.innerHTML = `<p class="muted">Could not load the history (${escapeHtml(error.message)})</p>`;
+  }
+}
+
+function showHistory(kind, id) {
+  const item = ADMIN_FORMS[kind].list().find((x) => x.id === id);
+  historyOf = { kind, id, name: item.name };
+  document.getElementById("admin-history-title").textContent = `History of "${item.name}"`;
+  document.getElementById("admin-history-list").innerHTML = `<p class="muted">Loading...</p>`;
+  const section = document.getElementById("admin-history");
+  section.hidden = false;
+  section.scrollIntoView({ behavior: "smooth", block: "start" });
+  loadHistory();
+}
+
+function closeHistory() {
+  historyOf = null;
+  document.getElementById("admin-history").hidden = true;
+}
+
 function openAdmin() {
   const view = document.getElementById("admin-view");
   if (view.hidden) {
@@ -276,5 +395,6 @@ function openAdmin() {
 
 function closeAdmin() {
   document.getElementById("admin-view").hidden = true;
+  closeHistory();
   document.getElementById("device-key").hidden = true; // The key is never shown again.
 }
