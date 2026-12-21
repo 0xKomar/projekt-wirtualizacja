@@ -260,6 +260,21 @@ It stops at the first failing suite and exits with a non-zero code.
 How each suite works: [backend/README.md](backend/README.md#tests), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).
 
+## AI usage
+
+We used AI assistants as a helper during the project:
+
+- naming and wording commit messages and pull request descriptions,
+- writing and proofreading the documentation (README files) and code comments,
+- explaining error messages (Docker, tests) and suggesting fixes,
+- repetitive tasks: boilerplate code, configuration files, similar test cases and sample data,
+- small refactors and reviewing changes for mistakes before merging,
+- turning the course requirements into a checklist and splitting the work into tasks,
+- writing and extending the automated tests and checking changes with them (`./test.sh`).
+
+We designed the project and made the decisions ourselves. Every AI suggestion was read, tested
+and, when needed, corrected by us before it went into the repository.
+
 ## Team
 
 | Name | GitHub |
