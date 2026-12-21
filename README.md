@@ -78,7 +78,7 @@ frontend/    web app with the map (container, nginx)
 firmware/    ESP32 sensor code
 hardware/    3D-printed cases for the sensor and the keychain display
 simulator/   virtual sensors for testing and demos
-demo/        curl walkthrough of the API
+demo/        curl walkthrough of the API and a load test
 db/          PostgreSQL schema and first-run seed
 ```
 
@@ -146,6 +146,30 @@ PostgreSQL sets the password only when it creates the database, so a new random 
 - Update to the latest version: `git pull`, then `docker compose up -d --build`.
 - For demo data add `--profile sim` to the `up` command. The simulator is not restarted on its own.
 
+## Scaling
+
+The backend keeps no state in memory (everything is in the database), so it can run as several replicas.
+nginx asks Docker's DNS for `backend`, gets all replicas and sends requests to them in turn.
+`docker-compose.scale.yml` removes the backend host port, which the replicas cannot share:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --build --scale backend=3
+python3 demo/load_test.py http://localhost:8080/api/devices 1000 20
+```
+
+The load test sends parallel requests and prints requests per second, latency and which replica answered
+(nginx adds the `X-Backend` header). It ends with exit code 1 when any request did not get `200`.
+The nginx log shows the same for every request:
+`docker compose logs frontend` prints `backend=<replica address>` on each line.
+
+Our run on the 2-CPU server: 1000 requests to `/api/devices`, 20 at a time, all `200`,
+split 351 / 329 / 320 between three replicas. Stopping one replica during a test gave no errors:
+nginx retried the failed requests on another replica. Requests per second barely change on this server,
+because the replicas, the database and the test share the same 2 CPUs; with more CPUs or servers the
+replicas add capacity.
+
+Back to one replica: run the normal `docker compose up -d` again.
+
 ## API demo
 
 `demo/api.sh` walks through every endpoint with curl: health check, locations and devices
@@ -179,7 +203,8 @@ All automated tests run with one command (only Docker is needed):
 ```
 
 It builds the test images and runs, in order, the backend API tests (pytest),
-the simulator tests (unittest) and the frontend logic tests (`node --test`).
+the simulator tests (unittest), the exit code of `demo/load_test.py` (unittest)
+and the frontend logic tests (`node --test`).
 It stops at the first failing suite and exits with a non-zero code.
 How each suite works: [backend/README.md](backend/README.md#tests), [frontend/README.md](frontend/README.md#tests),
 [simulator/README.md](simulator/README.md).

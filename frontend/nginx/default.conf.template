@@ -1,5 +1,10 @@
+# Access log line with the backend replica that answered (upstream address).
+log_format with_backend '$remote_addr [$time_local] "$request" $status $body_bytes_sent '
+                        'backend=$upstream_addr time=$upstream_response_time';
+
 server {
     listen 80;
+    access_log /var/log/nginx/access.log with_backend;
 
     location / {
         root /usr/share/nginx/html;
@@ -9,6 +14,7 @@ server {
     }
 
     # Docker's DNS, so nginx starts even before the backend is up.
+    # With several backend replicas it returns all of them and nginx takes turns.
     resolver 127.0.0.11 valid=10s;
     # Fail fast when the backend is down instead of hanging for 30-60 s.
     resolver_timeout 2s;
@@ -18,5 +24,7 @@ server {
         set $backend ${BACKEND_URL};
         proxy_pass $backend;
         proxy_connect_timeout 2s;
+        # Shows which replica answered (used by the load test).
+        add_header X-Backend $upstream_addr always;
     }
 }
